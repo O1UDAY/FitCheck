@@ -1,0 +1,481 @@
+# Test report
+
+## Independent audit, 24 December 2026
+
+The app was audited as if someone else had built it. Older results are kept at the end as history and were not used as evidence.
+
+### Iteration 1: findings, logged before any fix
+
+Checked: the source code (`calendar.tsx` and `activity.tsx` were read in full only in iteration 3), 26 API routes, 15 pages at six widths, two accounts, two sessions, mail outage, weather outage, a 200-piece wardrobe.
+
+| ID | Severity | Module | Found |
+| --- | --- | --- | --- |
+| A-01 | P1 | Trips | A trip can no longer be edited after a must-carry or left-out piece is deleted |
+| A-02 | P1 | Security | Working password reset links are returned to any open session |
+| A-03 | P1 | Accounts | A mail outage makes sign-up fail with "Nothing was changed" although the account exists |
+| A-04 | P2 | Trips | A slow plan overwrites the plan of a newer edit |
+| A-05 | P2 | Style advice | Advice cannot start from one piece, and one piece cannot be replaced |
+| A-06 | P2 | Wardrobe | A piece cannot be added without a photo |
+| A-07 | P2 | All forms | Unsaved work is lost without a question when a link in the site is pressed |
+| A-08 | P2 | Security | No limit per visitor on sign-up, login and reset |
+| A-09 | P2 | Security | An upload of any size is read into memory before it is refused |
+| A-10 | P2 | Engine | Boots are advised for the beach at 30 °C |
+| A-11 | P2 | Engine | Blue with orange is not recognised as opposites, and magenta counts as red |
+| A-12 | P2 | Home | The outfit and garments are much smaller and plainer than in the Atelier template |
+| A-13 | P3 | API | The same piece twice in an outfit, or the same outfit twice in a lookbook, answers 500 |
+| A-14 | P3 | API | A wrong content type or a null character answers 500 |
+| A-15 | P3 | Layout | A long name without spaces makes pages wider than the screen |
+| A-16 | P3 | Style advice | A white swatch cannot be seen on the page background |
+| A-17 | P3 | 3D closet | Slow to open with 200 pieces, and the room ends 12 px short of the page edge |
+| A-18 | P3 | Database | Expired limits, tokens, messages and cached weather are never removed |
+| A-19 | P3 | Security | No content security policy |
+
+### Iteration 2: found while retesting, logged before the fix
+
+| ID | Severity | Module | Found |
+| --- | --- | --- | --- |
+| A-20 | P1 | Server | The whole server process stopped once with `Check failed: jit_page_->allocations_.erase(addr) == 1`, a fatal error in V8's WebAssembly memory handling |
+
+### Iteration 3: found in the closing review, logged before the fix
+
+| ID | Severity | Module | Found |
+| --- | --- | --- | --- |
+| A-21 | P2 | Wardrobe | After the picture of a sample piece is replaced, the 3D closet and the fitting room still show the old garment |
+| A-22 | P3 | Trips | The trip form can ask about unsaved work when nothing was typed |
+| A-23 | P3 | Tests | Two of the new tests could pass without proving the fix (A-04 and A-09) |
+
+### Defect records
+
+#### A-01, Trips, P1
+
+- Description: A trip cannot be edited after a listed piece is deleted.
+- Reproduce: Plan a trip with a must-carry piece, delete the piece, edit and save the trip.
+- Expected: The trip saves without the piece.
+- Actual: 404, "One of those pieces was not found."
+- Root cause: The save checked every listed piece against the wardrobe, including ones deleted since.
+- Fix: Deleted pieces are dropped. Unknown pieces that are new to the list are still refused.
+- Retest: Passed, `audit.spec.ts` test 1
+
+#### A-02, Security, P1
+
+- Description: Password reset links are readable from any open session.
+- Reproduce: Ask for a reset, then read the profile data in a session that is still logged in.
+- Expected: The link reaches the mailbox only.
+- Actual: The profile answer held the working link.
+- Root cause: Unsent messages were stored with their full text and returned to the Account page.
+- Fix: Reset text is never stored, the profile returns confirmation links only, and migration 003 clears old ones. Without email set up, the link is still printed in the server window, as documented.
+- Retest: Passed, `audit.spec.ts` test 3 and `engine.test.ts`
+
+#### A-03, Accounts, P1
+
+- Description: A mail outage breaks sign-up and reveals which addresses have accounts.
+- Reproduce: Block the mail service, sign up, then ask for a reset for a real and an unknown address.
+- Expected: Sign-up works. Both resets answer the same.
+- Actual: 500 "Nothing was changed" while the account existed. Reset gave 500 for real and 200 for unknown addresses.
+- Root cause: A failed send was not caught and had no time limit.
+- Fix: Sending never throws, stops after 8 seconds, and reset mail goes out after the answer.
+- Retest: Passed with the mail service blocked: 200, 200, 200
+
+#### A-04, Trips, P2
+
+- Description: A slow plan replaces the plan of a newer edit.
+- Reproduce: Start planning, then save an edit before it ends.
+- Expected: The plan matches the latest trip.
+- Actual: A trip with 2 activities kept a plan for 12.
+- Root cause: The plan was written without checking whether the trip had changed.
+- Fix: The trip is locked and compared before writing. If it changed, it is planned again, up to three times.
+- Retest: Passed, `audit.spec.ts` test 2. The test now requires a plan that covers exactly the activities of the newer edit
+
+#### A-05, Style advice, P2
+
+- Description: Outfits cannot be built around one piece, and single pieces cannot be replaced or favourited.
+- Reproduce: Open a piece or Style advice and look for these actions.
+- Expected: All three exist.
+- Actual: None existed.
+- Root cause: Never built.
+- Fix: "Style this piece", "Build around", "Replace" and "Mark as favourite" were added on the same engine and swap window that trips use.
+- Retest: Passed, `audit.spec.ts` test 6
+
+#### A-06, Wardrobe, P2
+
+- Description: A piece cannot be added without a photo.
+- Reproduce: Add clothes without choosing a picture.
+- Expected: It can be typed in.
+- Actual: The server answered 400 and the page had no such form.
+- Root cause: A picture was required.
+- Fix: "Add a piece without a picture", with "Add a picture" later. Rooms that need a picture name what they leave out.
+- Retest: Passed, `audit.spec.ts` test 7
+
+#### A-07, Forms, P2
+
+- Description: Unsaved work is lost when a link in the site is pressed.
+- Reproduce: Type in the trip form or dress the form, then press Lookbooks.
+- Expected: A question first.
+- Actual: The work was gone.
+- Root cause: Only the upload page had a guard, and only for closing the tab.
+- Fix: One shared guard for the trip form, fitting room, builder, garment details and uploads.
+- Retest: Passed, `audit.spec.ts` test 8
+
+#### A-08, Security, P2
+
+- Description: No limit per visitor on sign-up, login and reset.
+- Reproduce: Try 40 logins on 40 addresses.
+- Expected: Refused after a while.
+- Actual: All 40 were tried.
+- Root cause: Limits were counted per address only.
+- Fix: Limits per visitor: 60 logins in 15 minutes, 20 resets and 20 sign-ups an hour.
+- Retest: The login and reset limits passed, `audit.spec.ts` test 5. The sign-up limit uses the same code but was not tested by itself
+
+#### A-09, Security, P2
+
+- Description: Very large uploads are read into memory first.
+- Reproduce: Send 180 MB.
+- Expected: Refused at once.
+- Actual: Refused after the whole upload was read.
+- Root cause: No check of the announced size.
+- Fix: Anything above 40 MB is refused before reading. Uploads with no announced size are refused.
+- Retest: Passed, `audit.spec.ts` test 4. Only the headers of a 180 MB upload are sent, and it is refused within 2 seconds
+
+#### A-10, Engine, P2
+
+- Description: Boots are advised for the beach at 30 °C.
+- Reproduce: Style advice, beach, 30 °C.
+- Expected: Lighter shoes when owned.
+- Actual: Tee, cargo trousers and boots came first.
+- Root cause: Style advice did not pass the ground and effort of an activity to the rules, and no rule covered hot feet.
+- Fix: The usual ground, walking and effort are passed on. An editable rule leaves boots out in the heat when other shoes exist.
+- Retest: Passed, `engine.test.ts`
+
+#### A-11, Engine, P2
+
+- Description: Opposite colours score like a clash.
+- Reproduce: Compare blue with orange, and red with magenta.
+- Expected: Blue with orange scores clearly higher.
+- Actual: 0.607 against 0.600.
+- Root cause: The opposite range began at 140°, but blue and orange are about 130° apart here. Magenta fell into the red family.
+- Fix: The range begins at 125°, and strong magenta counts as pink.
+- Retest: Passed, `engine.test.ts`
+
+#### A-12, Home, P2
+
+- Description: The outfit is small and plain next to the Atelier template.
+- Reproduce: Compare Home with the template picture.
+- Expected: The dressed form leads the page.
+- Actual: A small form with 48 px thumbnails.
+- Root cause: The page had become a three-column overview.
+- Fix: Lit studio panel, larger heading, dashed chalk line and large garment pictures, as in the template.
+- Retest: Checked by eye at 1440 and 390 px
+- Pictures: [before](qa/before/home-1440.png), [after](qa/screenshots/home-1440.png)
+
+#### A-13, API, P3
+
+- Description: Repeated pieces or outfits answer 500.
+- Reproduce: Save an outfit with the same piece twice.
+- Expected: 400 with a reason.
+- Actual: 500.
+- Root cause: The database key caught it, not the check.
+- Fix: Checked on arrival.
+- Retest: Passed, `audit.spec.ts` test 4
+
+#### A-14, API, P3
+
+- Description: A wrong content type or a null character answers 500.
+- Reproduce: Send JSON to an upload address, or a name with a null character.
+- Expected: 400.
+- Actual: 500.
+- Root cause: Uncaught errors.
+- Fix: Both are turned into a clear 400.
+- Retest: Passed, `audit.spec.ts` test 4
+
+#### A-15, Layout, P3
+
+- Description: A long name without spaces widens the page.
+- Reproduce: Name a piece with 80 letters W and open it at 360 px.
+- Expected: The name wraps.
+- Actual: Up to 4,253 px too wide.
+- Root cause: Words were not allowed to break.
+- Fix: Names break when they must.
+- Retest: Passed on 7 pages at 360 and 1440 px, `audit.spec.ts` test 9
+
+#### A-16, Style advice, P3
+
+- Description: White swatches are invisible.
+- Reproduce: Get an outfit with a white tee.
+- Expected: A visible swatch.
+- Actual: It blended into the page.
+- Root cause: No edge.
+- Fix: A thin edge on all colour strips.
+- Retest: Checked by eye
+
+#### A-17, 3D closet, P3
+
+- Description: Slow to open, and 12 px short of the page edge.
+- Reproduce: Open the closet with 200 pieces.
+- Expected: Quick, and lined up.
+- Actual: 7.0 s.
+- Root cause: An empty column kept its gap. The main cause of the slow start was not found. Full-size pictures played a small part at most.
+- Fix: Small copies are used until a piece is picked up. The gap is gone.
+- Retest: Partly fixed: 6.1 s with 200 pieces, from one run each, so the gain is uncertain, 2.6 to 2.9 s for a repeat visit with samples
+
+#### A-18, Database, P3
+
+- Description: Expired records pile up.
+- Reproduce: Read the code that ends sessions.
+- Expected: Old records are removed.
+- Actual: Only sessions were.
+- Root cause: Missing housekeeping.
+- Fix: Expired limits, tokens, messages and weather are removed too.
+- Retest: Implemented, not tested by itself
+
+#### A-19, Security, P3
+
+- Description: No content security policy.
+- Reproduce: Read the response headers.
+- Expected: A policy.
+- Actual: None.
+- Root cause: Not set.
+- Fix: Framing, plugins, foreign form targets and base addresses are blocked. Scripts are not restricted yet, and no HSTS header is sent. The web address that hosts the site should add it with HTTPS.
+- Retest: Partly fixed. The pages work with it
+
+#### A-20, Server, P1
+
+- Description: The whole server stopped once.
+- Reproduce: Seen once, during a trip plan on a fresh server. Not repeated in 9 fresh servers and 6 stress runs.
+- Expected: The site stays up.
+- Actual: `Check failed: jit_page_->allocations_.erase(addr) == 1`, then the process ended.
+- Root cause: Not proven. The stack shows Node 24.19 freeing WebAssembly memory. The database and the trip solver were both WebAssembly programs in one process. No public report was found.
+- Fix: The solver runs in its own process and unfinished work is tried once more. `npm start` starts the site again if it stops.
+- Retest: Killing the solver mid-work loses nothing (`solver.test.ts`). Killing the server brings it back within 4 seconds. The original crash cannot be ruled out, only contained
+
+#### A-21, Wardrobe, P2
+
+- Description: The old garment stays after its picture is replaced.
+- Reproduce: Add the sample clothes, replace the picture of the overcoat, open the closet or the fitting room.
+- Expected: The new picture.
+- Actual: The sample overcoat was still drawn, with its old garment points.
+- Root cause: Replacing the picture kept the link to the ready-made sample shape.
+- Fix: A new picture clears that link and the garment points, and renews the duplicate check.
+- Retest: Passed, last test in `audit.spec.ts`, which looks at the fitting room. The closet uses the same cleared link and was not looked at separately
+
+#### A-22, Trips, P3
+
+- Description: The trip form can ask about unsaved work when nothing was typed.
+- Reproduce: Found by reading. The form compared itself with an object that is made again when data reloads.
+- Expected: No question.
+- Actual: A question was possible.
+- Root cause: The starting values were not remembered.
+- Fix: The form remembers the values it opened with.
+- Retest: Implemented, the exact case was not reproduced. The normal guard still passes, `audit.spec.ts` test 8
+
+#### A-23, Tests, P3
+
+- Description: The tests for A-04 and A-09 could pass without proving the fix.
+- Reproduce: Read them. One skipped its check when there was no plan. The other counted any connection error as a refusal.
+- Expected: They fail when the fault comes back.
+- Actual: They might not.
+- Root cause: Too lenient checks.
+- Fix: Both now require the exact result.
+- Retest: Passed
+
+### Required journeys
+
+| Journey | Evidence |
+| --- | --- |
+| 1. New user: sign up, upload, refresh, log out, log in | `journeys.spec.ts` "journey 1" |
+| 2. Outfit: pick a piece, get outfits, replace a piece, save, reopen | `audit.spec.ts` "journey: style one piece" |
+| 3. Try-on: photo, outfit, change a piece, save, reopen the same | `journeys.spec.ts` "journey 3", on an old portrait |
+| 4. Trip: two cities, several activities, times, weather, packing, change, refresh | `trips.spec.ts` "plan a trip through the form", `itinerary.spec.ts` "adding, changing and removing" and "a day in two cities" |
+| 5. Packing: open the bag, pack, take out, change an outfit, list and bag follow | `journeys.spec.ts` "journey 5", `trips.spec.ts` "3D bag" |
+
+While writing journey 5, the replaced piece sometimes stayed on the list. That was correct: the only white tee had been taken from another day, which then needed the black one. The test now gives every piece a spare.
+
+### Acceptance criteria
+
+| Criterion | Result |
+| --- | --- |
+| 1. Core pages load | Met |
+| 2. Accounts and saved data per user | Met |
+| 3. Uploads and editing | Met |
+| 4. Outfits use the real wardrobe | Met |
+| 5. Compatibility and colour | Met |
+| 6. Trips use the whole itinerary | Met |
+| 7. Weather and activity change the advice | Met |
+| 8. Packing list for the whole trip | Met |
+| 9. Packing follows changes | Met |
+| 10. Try-on works as far as claimed | Met for the preview. The realistic picture is blocked without a key |
+| 11. Closet and bag are truly interactive 3D | Met |
+| 12. Desktop and mobile layouts | Met in Edge. Not tried on real phones |
+| 13. No known P0 or P1 left | Not fully met. The cause of A-20 is unknown. It is contained, not fixed |
+| 14. Production build | Met |
+| 15. Tests pass | Met |
+| 16. Documents match what was tested | Met |
+
+### Tests run on the final code
+
+| Check | Result |
+| --- | --- |
+| Production build | Passed |
+| Lint and TypeScript | Clean |
+| Unit tests | 90 of 90 |
+| Browser tests, which also cover the server and database together | 64 of 64, 13 of them new. Run after the last code change, none skipped, no server crash |
+| 15 pages at 1920, 1440, 1366, 768, 390 and 360 px | No overflow, cut text, missing labels, console errors or failed requests. Run before iterations 2 and 3, which changed no layout |
+| Contrast on 7 pages in all five looks | No text below 4.5 to 1, or 3 to 1 for large text |
+| Keyboard focus ring on Home, Style advice and Fitting room | 14 of 14 stops visible on each |
+| Elbow moved by 45 px on a photo | 15,813 picture points changed on that sleeve side, 0 on the other, so clothes follow the pose. Measured before the fixes |
+| Weather | Live forecast for 3 days ahead, labelled past-year averages for 90 days ahead, "Weather unavailable" when blocked |
+
+### Hosting setup, tested after the audit
+
+The account, wardrobe, journey, audit, itinerary, studio and trip tests were run again with a database over the network and pictures stored in it: 55 passed, 2 skipped, and 2 timed out while making a test account on a busy computer. Those 2 then passed twice each. The fitting room tests were not run this way.
+
+### Speed with 200 pieces, desktop Edge on this computer
+
+| Page | Usable after |
+| --- | --- |
+| Home | 1.5 s |
+| Wardrobe | 0.3 s |
+| Style advice | 1.3 s |
+| Fitting room | 0.4 s |
+| Outfit builder | 0.5 s |
+| 3D closet | 6.1 s |
+| Planning 5 days with 10 activities | 7.9 s |
+
+Memory stayed between 10 and 12 MB over five closet visits, so no leak was seen.
+
+### Limits of this audit
+
+- No template was ever approved, so Home, Wardrobe and Fitting room were compared with the default, Atelier. Other pages have no template picture.
+- Accepted difference: Wardrobe is a grid of tiles where the template has a hanging rail. The grid leaves room for search, filters and large wardrobes.
+- Accepted difference: the fitting room keeps the three columns of the template, but shows the actions in a bar above them.
+- On a photo, the clothes the person wears still show around the new ones. The preview does not remove them.
+- The built-in database is also a WebAssembly program and still runs inside the server, so it could be the cause of A-20. `npm run dev` does not restart by itself. `npm start` does.
+- Realistic AI pictures were tested only against a local stand-in. No paid picture was made.
+- Real phones, Safari, Firefox and a separate PostgreSQL server were not tested.
+- Photos of people were two public-domain portraits.
+- Final pictures are in `qa/screenshots`.
+
+## History before the audit
+
+24 December 2026, Windows 11, Node 24, Microsoft Edge through Playwright, on a production build with its own data folder.
+
+### Final results
+
+| Check | Result |
+| --- | --- |
+| Type check, lint | No errors |
+| Unit tests | 83 passed |
+| Production build | Passed |
+| Browser tests | 51 passed, 0 skipped |
+| Clean copy, before the itinerary work: install, model download, build, start, sign-up, samples | Worked by following the README |
+| `npm audit`, production packages | 0 vulnerabilities |
+
+Every browser test on the main page also fails on unexpected console errors and failed requests. The two-account and phone tests open extra windows without that check.
+
+### Runs
+
+| Run | Passed | What happened |
+| --- | --- | --- |
+| 1 | 30 of 38 | Eight failures. Four were app faults: undo keys, two people in one photo, unreadable tile text, and a bag that scrolled out of reach. The others were test faults: a missed confirm button and a harmless log line counted as an error in three tests |
+| 2 | 38 of 40 | Two failures, both app faults: tile text in one more place, and the phone packing layout |
+| 3 | 40 of 40 | |
+| 4 and 5 | 41 of 42 | After a code review. A different look test timed out each time because adding samples took 6 seconds |
+| 6 | 42 of 42 | Before the itinerary feature |
+| 7 | 48 of 49 | With the itinerary feature. The test ticked a piece that is worn on the way and so is not on the packing list |
+| 8 | 49 of 50 | An unclear selector in a new test |
+| 9 | 49 of 50 | A test expected no other day to change although the only shirt had reached its wear limit. With three shirts it passed ten times out of ten |
+| 10 | 50 of 50 | Before the closing review |
+| 11 | 50 of 51 | After the review. The bag that was too small needed one more press than the test allowed |
+| 12 | 51 of 51 | Final code. It took 3.1 minutes instead of 1.4, because the solver now works to a finer result |
+
+Only the failed tests were rerun between runs 1 and 2, and between runs 2 and 3.
+
+### Speed
+
+Measured once each on this computer with a production build, so treat them as rough.
+
+| Step | Time |
+| --- | --- |
+| 3D closet ready, first visit | 3.8 s |
+| 3D closet ready, later visits | 1.3 to 1.9 s |
+| Five real clothing photos cut out together | 9.9 s |
+| First plan of a real 5-day, 11-activity trip, with weather | 4 to 10 s |
+| Replanning after one edit in a 28-activity trip | 0.5 s |
+| Adding the 19 samples (development server) | 0.3 s |
+
+### Real clothing photos
+
+Five public-domain photos were tried: an 18th-century jacket, motorcycle trousers, old shoes, a trouser fragment and a drawing of two T-shirts. All five backgrounds came off cleanly when looked at by eye. The type was suggested for three and left for the user to choose for two. The shoes were called sandals and the motorcycle trousers jeans.
+
+### Requested flows
+
+| Flow | How it was tested |
+| --- | --- |
+| Sign up, login, logout, reset, confirmation | Browser |
+| Account isolation | Browser. Reads, edits, deletes, planning, and use of another account's pieces were refused |
+| Upload, background removal, edit, delete | Browser, with a generated photo of a sample garment on a wall. Real photos are covered above |
+| Several files, broken file, 5200 by 6500 px file, lost connection, duplicates | Browser |
+| Search, filters, sorting, list view, laundry | Browser |
+| Full-body photo, pose, two people, photo without a person | Browser, with two public-domain portraits |
+| Drag, layer, adjust, reshape, garment points, undo, redo, save, reload | Browser, comparing the picture itself |
+| AI try-on: success, failure, timeout | Browser against a local stand-in. **Not tested against the paid service** |
+| 3D closet by pointer and keyboard, GLB upload, no WebGL | Browser |
+| Builder, versions, export, lookbooks | Browser |
+| Phone menu, phone drag into the bag | Browser with touch input |
+| Photo and account deletion, with files | Browser |
+| Trip: empty wardrobe, small bag, conflicts, rules, swaps, locks, reload, no WebGL | Browser |
+| Trip: real forecast and past-year averages | Browser, live Open-Meteo data |
+| Trip: missing details, laundry and rewear limits, duplicates, weather outage | Unit tests |
+| All five looks at three widths: overflow. Contrast at desktop width | Browser |
+
+### Itinerary feature: acceptance criteria
+
+| Criterion | How it was tested |
+| --- | --- |
+| 1. Different outfits for activities on one day | Unit and browser |
+| 2. Destination and itinerary change the recommendation | Unit with fixed weather. Browser for adding, editing, removing and moving dates |
+| 3. Weather changes clothes and shoes | Unit with fixed weather: rain, snow, cold, heat |
+| 4. Owned, clean pieces only, and missing ones named | Unit and browser |
+| 5. Packing list equals the pieces the outfits use | Unit and browser |
+| 6. No unnecessary duplicates | Unit |
+| 7. Manual changes keep the list right | Unit and browser |
+| 8. Outfits and packing ticks survive a reload and an edit | Browser |
+| A day in two cities reads both forecasts | Browser, live Open-Meteo data |
+| A trip saved in the old format opens, updates and can be edited | Script on a copy of an older database |
+| When a kept outfit has to change, as few as possible do | Unit, proved by trying every smaller set |
+
+### Defects found and fixed
+
+| Defect | Fix |
+| --- | --- |
+| A jumper was worn on a 31 °C travel day to keep it out of the bag, and the reason said it "suits" | Outfits too warm for heat are dropped when cooler ones exist. Reasons say when warmth is high or low |
+| "You do not have a jumper" when one was owned but not in that outfit | The text now speaks about the outfit |
+| Two towns with the same name could not be told apart on the trip page | The region is shown |
+| Phone pages with a sideways list were wider than the screen. The first overflow check missed it because the browser widens its own measure | Fixed in the grid base style. The check now compares with the real screen width |
+| On phones the bag and the packing list did not fit on screen together | The list sits right under a shorter bag |
+| Ctrl+Z stopped working after a button became disabled | Undo keys listen on the whole page |
+| Only one of two people was found in a wide photo | Each side of a wide photo is searched too |
+| Unreadable small text on tiles in the Walk-in closet look | New token for text on tiles |
+| Adding the samples took 6 seconds | They are stored as they are instead of being encoded again |
+| A save that failed halfway could leave a picture on disk, including a body photo | Every multi-step save now removes its pictures when it fails |
+| A try-on that finished while its photo was being deleted could leave a picture behind | It is removed |
+| A hat and scarf counted as much warmth as two jumpers, so a T-shirt with both "suited" 0 °C | Small pieces count for a third, and a coat or jacket is required below 6 °C unless you exercise hard |
+| A heavy coat was worn on a 20 °C first day to keep it out of the bag | Outfits that are too warm are dropped from 13 °C up when a cooler one exists |
+| An outfit chosen by hand stayed when its activity became a wedding | Changing an activity unlocks its outfit. Changing only its name does not |
+| The solver could stop up to 50 style points short of the best plan and call it finished | It now stops within about 8 points for the whole trip |
+| A bag too small and too light needed several fixes | One button changes both limits |
+| Snow was counted as rain, so an umbrella was asked for at -8 °C | Melted snow is taken out of the rain figure |
+| One missing piece hid every outfit of the trip | It is named, and each activity still gets the closest outfit |
+| When clothes ran out, every activity got the lightest outfit | The chosen packing mode is kept |
+| Changing one activity could change other days | Unchanged activities keep their outfit |
+| Moving a trip's start dropped its activities | The whole itinerary moves along |
+| Home suggested the same outfit in winter and summer | Cold, Mild or Warm can be chosen and is remembered |
+
+### Not covered
+
+- Real phones, Safari and Firefox.
+- Screen readers. Labels and keyboard use were tested, but not with a reader.
+- A separate PostgreSQL server, many users at once, and long-running use.
+- Accuracy of pose and cutouts on varied modern photos. Only two old portraits and five garment photos were tried, none taken with a phone at home.
+- Sign-up has a limit per email address but none per visitor. Add one before opening the site to the public.
+
+Portraits: Library of Congress LCCN 2005692477 and 2006688036, through Wikimedia Commons, public domain. They and the clothing photos were used only for testing and are not part of the project. The test accounts and test folders in the project that held them were deleted. One older test account with only the sample clothes remains in `web/.data`.

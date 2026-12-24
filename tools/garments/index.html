@@ -1,0 +1,8 @@
+<!doctype html><title>working</title><body style="margin:0;background:#e6e4e0;font:11px sans-serif"><div id="g" style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px"></div><script type="module">
+// ?only=a,b renders a subset; ?save=1 writes files through serve.py
+import {names} from './pieces.js'; const q=new URLSearchParams(location.search),todo=q.get('only')?q.get('only').split(','):[...names],save=q.get('save'),n=todo.length,t=performance.now();let done=0;const box={},err=[];
+for(const k of todo){const f=document.createElement('figure');f.id=k;f.style='margin:0;height:300px;display:flex;flex-direction:column;align-items:center';g.append(f)}
+// one fresh worker per garment, six at a time
+const one=k=>new Promise(res=>{const w=new Worker('./worker.js',{type:'module'});w.onerror=e=>{err.push(k+': '+e.message);res()};w.onmessage=async({data:d})=>{w.terminate();if(d.error)err.push(d.name+d.error);else{box[k]=d.box;const i=new Image;i.src=URL.createObjectURL(d.out.lit);i.style='height:285px;max-width:100%;object-fit:contain';document.getElementById(k).append(i,k);if(save)for(const[m,b]of Object.entries(d.out))await fetch(`/save/${k}${m=='lit'?'':'.'+m}.webp`,{method:'PUT',body:b})}res()};w.postMessage({name:k,maps:save?['lit','albedo','normal','depth']:['lit']})});
+await Promise.all(Array.from({length:6},async()=>{while(todo.length)await one(todo.shift())}));
+if(save&&!q.get('only'))await fetch('/save/boxes.json',{method:'PUT',body:JSON.stringify(box)});document.title='ready '+Math.round(performance.now()-t);window.report=err;</script>

@@ -1,0 +1,12 @@
+{
+  "note": "Scores from 0 to 1 for pairs of colour families. Pairs that are not listed are scored from hue, lightness and strength.",
+  "pairs": {
+    "navy+brown": 0.95, "navy+beige": 0.95, "navy+white": 0.95, "navy+grey": 0.9, "navy+black": 0.62, "navy+blue": 0.85, "navy+olive": 0.8, "navy+red": 0.78, "navy+green": 0.72,
+    "black+white": 0.95, "black+grey": 0.92, "black+beige": 0.85, "black+brown": 0.58, "black+olive": 0.85, "black+blue": 0.82, "black+red": 0.82,
+    "white+beige": 0.88, "white+blue": 0.95, "white+olive": 0.9, "white+brown": 0.9, "white+grey": 0.9, "white+green": 0.88, "white+red": 0.85,
+    "grey+beige": 0.72, "grey+brown": 0.75, "grey+blue": 0.88, "grey+olive": 0.82, "grey+pink": 0.88, "grey+red": 0.82,
+    "beige+brown": 0.92, "beige+olive": 0.92, "beige+blue": 0.9, "beige+green": 0.86, "beige+red": 0.8,
+    "brown+blue": 0.88, "brown+olive": 0.88, "brown+green": 0.84, "brown+orange": 0.8, "olive+orange": 0.78, "olive+red": 0.72, "olive+blue": 0.82,
+    "red+green": 0.38, "red+pink": 0.5, "red+orange": 0.45, "orange+pink": 0.42, "purple+orange": 0.42, "purple+green": 0.48, "red+purple": 0.5
+  }
+}

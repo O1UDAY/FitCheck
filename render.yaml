@@ -1,0 +1,25 @@
+# Render Blueprint: one web service and one PostgreSQL database, both on the free plan.
+# Free limits: the site sleeps when idle, and a free database expires 30 days after it is made. See web/README.md.
+databases:
+  - name: fitcheck-db
+    plan: free
+    region: singapore
+services:
+  - type: web
+    name: fitcheck
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: web
+    buildCommand: npm ci --include=dev && node scripts/setup-assets.mjs && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fitcheck-db
+          property: connectionString
+      - key: FILES_IN_DB
+        value: "1"

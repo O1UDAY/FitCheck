@@ -1,0 +1,74 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { mutate } from "swr";
+import { api, toBlob } from "@/lib/client";
+import type { Item } from "@/lib/items";
+import { applyMask, coloursOf, coverage, decode, findSubject, FULL, hasAlpha, prepare, trim, type Crop } from "@/lib/vision/cutout";
+import { suggest } from "@/lib/vision/classify";
+import { family } from "@/lib/style/colour";
+import { BrushTool, CropTool, fullMask } from "./cutout-editor";
+import { blank, ItemForm, type Draft } from "./item-form";
+import { useUnsaved } from "@/lib/unsaved";
+import { Pick, toast } from "./ui";
+type Job = { key: number; file: File; bmp?: ImageBitmap; turn: number; crop: Crop; src?: HTMLCanvasElement; mask?: HTMLCanvasElement; preview?: string; draft: Draft; touched: boolean; hint: string; state: "reading" | "cutting" | "ready" | "saving" | "saved" | "error"; error: string; warn: string; similar: string[] };
+let key = 0;
+export function AddItems() {
+  const [jobs, setJobs] = useState<Job[]>([]), [at, setAt] = useState<number | null>(null), [tool, setTool] = useState<"Result" | "Crop and turn" | "Clean up edges">("Result"), [over, setOver] = useState(false), live = useRef<Job[]>([]), chain = useRef(Promise.resolve());
+  const sync = () => setJobs([...live.current]), put = (k: number, p: Partial<Job>) => { live.current = live.current.map(j => (j.key === k ? { ...j, ...p } : j)); sync(); }, get = (k: number) => live.current.find(j => j.key === k);
+  const [plain, setPlain] = useState<Draft | null>(null), [busy, setBusy] = useState(false);
+  useUnsaved(jobs.some(j => j.state !== "saved" && j.state !== "error") || !!plain?.name);
+  const savePlain = async () => { setBusy(true); try { const f = new FormData(); f.set("data", JSON.stringify(plain)); await api("items", "POST", f); toast(`${plain!.name} is in your wardrobe. You can add a picture on its page.`); setPlain(null); mutate("items"); } catch (e) { toast(e); } setBusy(false); };
+  const show = (k: number, cut: HTMLCanvasElement) => { const o = get(k); if (o?.preview) URL.revokeObjectURL(o.preview); return toBlob(cut).then(b => put(k, { preview: URL.createObjectURL(b) })); };
+  const cut = async (k: number) => {
+    const j = get(k); if (!j?.bmp) return; put(k, { state: "cutting", warn: "" });
+    const src = prepare(j.bmp, j.turn, j.crop); let mask: HTMLCanvasElement, warn = "";
+    if (hasAlpha(src)) mask = fullMask(src);
+    else try { mask = await findSubject(src); const c = coverage(applyMask(src, mask)); if (c < 0.03) { mask = fullMask(src); warn = "No clear garment was found, so the whole photo is kept. Crop closer or paint the background out."; } else if (c > 0.93) warn = "The background may still be there. Use Clean up edges to paint it out."; }
+    catch { mask = fullMask(src); warn = "Background removal could not start on this device. You can paint the background out by hand."; }
+    const out = trim(applyMask(src, mask)); put(k, { src, mask, warn }); await show(k, out);
+    const cols = coloursOf(out), now = get(k); if (!now) return;
+    if (!now.touched) { let s = null; try { s = await suggest(out); } catch { /* the form simply starts without a suggestion */ }
+      const f = cols[0] ? family(cols[0]) : "", d = { ...get(k)!.draft, colour: cols[0] ?? "#888888", colours: cols.slice(1) };
+      if (s) { d.category = s.category; d.subcategory = s.subcategory; }
+      if (s && !d.name) d.name = `${f.charAt(0).toUpperCase() + f.slice(1)} ${s.subcategory.toLowerCase()}`;
+      if (get(k) && !get(k)!.touched) put(k, { draft: d, hint: s ? `Suggested from the picture. Please check it.` : "The picture gave no clear type. Please choose one." }); }
+    put(k, { state: "ready" });
+  };
+  const add = (files: Iterable<File>) => {
+    const list = [...files]; if (!list.length) return;
+    for (const file of list.slice(0, 40)) { const j: Job = { key: ++key, file, turn: 0, crop: FULL, draft: blank(), touched: false, hint: "", state: "reading", error: "", warn: "", similar: [] }; live.current = [...live.current, j]; setAt(a => a ?? j.key);
+      // One picture at a time keeps slower devices responsive.
+      chain.current = chain.current.then(async () => { if (!get(j.key)) return; try { put(j.key, { bmp: await decode(file) }); await cut(j.key); } catch (e) { put(j.key, { state: "error", error: (e as Error).message }); } }); }
+    if (list.length > 40) toast("40 pictures were added. Add the rest after these are saved."); sync();
+  };
+  const save = async (k: number) => {
+    const j = get(k); if (!j?.src || !j.mask) return false; if (!j.draft.name.trim()) { setAt(k); toast("Give this piece a name first."); return false; }
+    put(k, { state: "saving", error: "" });
+    try {
+      const f = new FormData(); f.set("data", JSON.stringify(j.draft)); f.set("original", await toBlob(j.src, "image/jpeg", 0.9)); f.set("cutout", await toBlob(trim(applyMask(j.src, j.mask))));
+      const r = await api<{ item: Item; similar: { name: string }[] }>("items", "POST", f); put(k, { state: "saved", similar: r.similar.map(s => s.name) }); mutate("items"); return true;
+    } catch (e) { put(k, { state: "ready", error: (e as Error).message }); return false; }
+  };
+  const saveAll = async () => { for (const j of live.current.filter(x => x.state === "ready")) if (!(await save(j.key))) return; toast("Everything is saved."); };
+  const j = jobs.find(x => x.key === at), ready = jobs.filter(x => x.state === "ready").length, drop = (e: React.DragEvent) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); };
+  return <div className="page" onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
+    <div className="head"><h1>Add clothes</h1><div className="flex gap-5 items-center">{ready > 1 && <button className="btn" onClick={saveAll}>Save all {ready}</button>}<Link className="lnk" href="/wardrobe">Back to wardrobe</Link></div></div>
+    <div className={`panel grid gap-4 justify-items-center text-center ${jobs.length ? "!py-5" : "py-16"}`} style={{ outline: over ? "3px dashed var(--accent)" : "1.5px dashed var(--mid)", outlineOffset: -8 }}>
+      {!jobs.length && <><h2>Photograph one piece at a time</h2><p className="mid max-w-[54ch]">Lay it flat or hang it, in daylight, against a plain wall. Pictures are cut out on this device before anything is saved.</p></>}
+      <div className="flex flex-wrap gap-3 justify-center"><label className="btn focus-within:outline-2 outline-[var(--accent)] outline-offset-4">Choose pictures<input className="sr-only" type="file" accept="image/*" multiple onChange={e => { add(e.target.files ?? []); e.target.value = ""; }} /></label><label className="btn line focus-within:outline-2 outline-[var(--accent)] outline-offset-4">Take a photo<input className="sr-only" type="file" accept="image/*" capture="environment" onChange={e => { add(e.target.files ?? []); e.target.value = ""; }} /></label></div>{!jobs.length && <p className="mid text-sm">Or drop pictures anywhere on this page.</p>}{!plain && <button className="lnk" onClick={() => setPlain(blank())}>Add a piece without a picture</button>}
+    </div>
+    {plain && <form className="panel grid gap-6 mt-6" onSubmit={e => { e.preventDefault(); savePlain(); }}><h2>A piece without a picture</h2><p className="mid max-w-[60ch]">Advice and trips use it like any other piece. The fitting room and the 3D room need a picture, which you can add later.</p><ItemForm value={plain} onChange={setPlain} /><div className="flex gap-5 items-center"><button className="btn" disabled={busy}>Save piece</button><button type="button" className="lnk" onClick={() => setPlain(null)}>Discard</button></div></form>}
+    {jobs.length > 0 && <div className="flex gap-3 overflow-x-auto py-5" role="group" aria-label="Pictures">{jobs.map(x => <button key={x.key} onClick={() => { setAt(x.key); setTool("Result"); }} aria-pressed={x.key === at} className="w-[104px] shrink-0 text-left text-[13px]"><span className="tile h-[112px]" style={{ outline: x.key === at ? "2.5px solid var(--accent)" : "none", outlineOffset: -2 }}>{x.preview ? <img src={x.preview} alt="" /> : <span className="sk absolute inset-0" />}</span><span className="block mt-1 truncate">{x.draft.name || x.file.name}</span><span className={x.state === "error" ? "err" : "mid"}>{{ reading: "Reading", cutting: "Cutting out", ready: "Ready to save", saving: "Saving", saved: "Saved", error: "Not usable" }[x.state]}</span></button>)}</div>}
+    {j && <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-8 items-start">
+      <div className="panel lg:sticky lg:top-4 grid gap-4">{j.state === "error" ? <div className="grid gap-4 justify-items-start"><p className="err" role="alert">{j.error}</p><button className="btn line" onClick={() => { live.current = live.current.filter(x => x.key !== j.key); setAt(live.current[0]?.key ?? null); sync(); }}>Remove this file</button></div> : <>
+        <Pick label="Picture tools" all={["Result", "Crop and turn", "Clean up edges"] as const} value={tool} onChange={setTool} />
+        {tool === "Result" && <div className="tile h-[min(56dvh,520px)]">{j.preview && j.state !== "cutting" ? <img src={j.preview} alt="Cutout" /> : <span className="grid gap-3 justify-items-center"><span className="sk w-40 h-52" /><span role="status">Cutting out the garment</span></span>}</div>}
+        {tool === "Crop and turn" && j.bmp && <><CropTool bmp={j.bmp} turn={j.turn} crop={j.crop} onChange={(turn, crop) => put(j.key, { turn, crop })} /><button className="btn justify-self-center" disabled={j.state !== "ready"} onClick={() => { setTool("Result"); cut(j.key).catch(toast); }}>Apply and cut out again</button></>}
+        {tool === "Clean up edges" && j.src && j.mask && <BrushTool key={j.key} src={j.src} mask={j.mask} onDone={() => { const n = get(j.key)!; show(j.key, trim(applyMask(n.src!, n.mask!))); }} />}
+        {j.warn && <p role="status">{j.warn}</p>}</>}</div>
+      {j.state === "saved" ? <div className="panel grid gap-4 justify-items-start" role="status"><h2>{j.draft.name} is in your wardrobe</h2>{j.similar.length > 0 && <p>It looks very similar to {j.similar.join(", ")}. If it is the same piece, delete one of them.</p>}<div className="flex gap-4 flex-wrap">{jobs.some(x => x.state === "ready") && <button className="btn" onClick={() => setAt(jobs.find(x => x.state === "ready")!.key)}>Next picture</button>}<Link className="btn line" href="/wardrobe">See wardrobe</Link></div></div> :
+        j.state !== "error" && <form className="grid gap-6" onSubmit={async e => { e.preventDefault(); if (await save(j.key)) { const n = live.current.find(x => x.state === "ready"); if (n) setAt(n.key); } }}><ItemForm value={j.draft} suggested={j.hint} onChange={draft => put(j.key, { draft, touched: true })} />{j.error && <p className="err" role="alert">{j.error}</p>}<div className="flex gap-5 items-center"><button className="btn" disabled={j.state !== "ready"}>{j.state === "saving" ? "Saving" : "Save piece"}</button><button type="button" className="lnk" onClick={() => { live.current = live.current.filter(x => x.key !== j.key); setAt(live.current.find(x => x.state !== "saved")?.key ?? null); sync(); }}>Discard</button></div></form>}
+    </div>}
+  </div>;
+}

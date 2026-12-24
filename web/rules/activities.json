@@ -1,0 +1,32 @@
+{
+  "parts": {
+    "day": { "label": "All day", "from": 9, "to": 18, "share": 0.75 }, "morning": { "label": "Morning", "from": 8, "to": 12, "share": 0.5 }, "afternoon": { "label": "Afternoon", "from": 12, "to": 17, "share": 0.95 },
+    "evening": { "label": "Evening", "from": 17, "to": 21, "share": 0.3 }, "night": { "label": "Night", "from": 21, "to": 25, "share": 0.15 }
+  },
+  "effortDegrees": 3,
+  "indoorWarmUp": 0.3,
+  "indoorTemperature": 19,
+  "transport": { "flight": "Flight", "train": "Train", "bus": "Bus", "car": "Car", "motorbike": "Motorbike", "boat": "Boat", "on foot": "On foot" },
+  "activities": {
+    "sightseeing": { "label": "Sightseeing", "tag": "sightseeing", "walk": 6, "effort": 1, "indoor": "outdoor" },
+    "city walk": { "label": "City walk", "tag": "sightseeing", "walk": 8, "effort": 1, "indoor": "outdoor" },
+    "shopping": { "label": "Shopping", "tag": "sightseeing", "walk": 4, "effort": 1, "indoor": "mixed" },
+    "museum": { "label": "Museum or gallery", "tag": "sightseeing", "walk": 3, "effort": 0, "indoor": "indoor" },
+    "religious place": { "label": "Religious place", "tag": "sightseeing", "walk": 2, "effort": 0, "indoor": "mixed", "cover": true, "band": [1.5, 5], "note": "Knees are covered. Rules differ, so check whether shoulders or head must be covered too and whether shoes come off." },
+    "dinner": { "label": "Dinner out", "tag": "dinner", "walk": 1, "effort": 0, "indoor": "indoor" },
+    "cafe": { "label": "Café or brunch", "tag": "sightseeing", "walk": 1, "effort": 0, "indoor": "indoor", "band": [1.5, 4] },
+    "party": { "label": "Party", "tag": "party", "walk": 1, "effort": 1, "indoor": "indoor" },
+    "nightlife": { "label": "Bar or club", "tag": "party", "walk": 2, "effort": 1, "indoor": "indoor" },
+    "formal event": { "label": "Formal event", "tag": "formal event", "walk": 1, "effort": 0, "indoor": "indoor" },
+    "wedding": { "label": "Wedding", "tag": "formal event", "walk": 1, "effort": 0, "indoor": "mixed", "note": "Hosts often set colours or traditional dress. Check the invitation." },
+    "business": { "label": "Business", "tag": "business", "walk": 1, "effort": 0, "indoor": "indoor" },
+    "hiking": { "label": "Hiking or trekking", "tag": "hiking", "walk": 10, "effort": 3, "indoor": "outdoor" },
+    "outdoor adventure": { "label": "Outdoor adventure", "tag": "hiking", "walk": 4, "effort": 2, "indoor": "outdoor" },
+    "cycling": { "label": "Cycling", "tag": "gym", "walk": 0, "effort": 3, "indoor": "outdoor", "band": [1, 2.5] },
+    "gym": { "label": "Gym", "tag": "gym", "walk": 0, "effort": 3, "indoor": "indoor" },
+    "beach": { "label": "Beach", "tag": "beach", "walk": 2, "effort": 0, "indoor": "outdoor", "terrain": "sand" },
+    "snow sports": { "label": "Snow sports", "tag": "snow sports", "walk": 1, "effort": 2, "indoor": "outdoor" },
+    "relaxing": { "label": "Relaxing", "tag": "relaxing", "walk": 1, "effort": 0, "indoor": "mixed" },
+    "travel": { "label": "Travel", "tag": "travel", "walk": 2, "effort": 0, "indoor": "indoor" }
+  }
+}

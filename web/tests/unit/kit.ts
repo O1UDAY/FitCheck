@@ -1,0 +1,11 @@
+import loader from "highs";
+import type { Item } from "@/lib/items";
+import { SAMPLES } from "@/lib/server/samples";
+import type { DayWeather, TripInput } from "@/lib/trips/types";
+let n = 0;
+export const item = (o: Partial<Item>): Item => ({ id: `i${n++}`, name: "Piece", category: "tops", subcategory: "T-shirt", colour: "#888888", colours: [], pattern: "plain", fabric: "", brand: "", size: "", fit: "regular", seasons: [], style_tags: [], price: null, purchase_date: null, wear_count: 0, last_worn: null, favourite: false, notes: "", original_file: null, cutout_file: null, model_file: null, anchors: null, sample_key: null, warmth: null, waterproof: null, windproof: null, breathability: null, formality: null, activities: [], weight_g: null, volume_l: null, rewear_limit: null, laundry: "clean", quantity: 1, created_at: "", ...o });
+export const wardrobe = () => SAMPLES.map(([k, m]) => item({ ...(m as Partial<Item>), id: k }));
+export const solve = async (lp: string) => { const h = await loader(); const r = h.solve(lp, { time_limit: 7, random_seed: 7, mip_rel_gap: 0, mip_abs_gap: 1, output_flag: false }); return { status: r.Status as string, values: Object.fromEntries(Object.entries(r.Columns).map(([k, c]) => [k, (c as { Primal?: number }).Primal ?? 0])) }; };
+export const day = (date: string, max: number, min: number, o: Partial<DayWeather> = {}): DayWeather => ({ date, source: "forecast", note: "", max, min, feelsMax: max, feelsMin: min, rain: 0, rainChance: 0, snow: 0, wind: 8, humidity: 50, uv: 2, elevation: 100, code: 1, ...o });
+const place = { name: "Test", region: "", country: "", lat: 0, lon: 0, elevation: 100, timezone: "UTC" };
+export const trip = (days: string[], acts: string[] | string[][], o: Partial<TripInput> = {}): TripInput => ({ name: "Trip", stops: [{ place, from: days[0], to: days.at(-1)! }], occasions: days.flatMap((d, i) => [acts[i % acts.length]].flat().map((a, j) => ({ id: `${d}-${j}`, date: d, daypart: j ? "evening" as const : "day" as const, activity: a, dress: null }))), bag: { kind: "suitcase", litres: 60, maxKg: 15 }, laundryEvery: null, styles: [], colours: [], sensitivity: 0, mode: "balanced", mustCarry: [], exclude: [], extras: [], accepted: [], manual: {}, ...o });

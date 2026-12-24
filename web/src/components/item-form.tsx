@@ -1,0 +1,36 @@
+"use client";
+import { ACTIVITIES, CATEGORY_NAMES, FITS, PATTERNS, SEASONS, STYLES, traits, TYPES, type Category, type Item } from "@/lib/items";
+import { Chips } from "./ui";
+export type Draft = Omit<Item, "id" | "created_at" | "original_file" | "cutout_file" | "model_file" | "sample_key" | "last_worn">;
+export const blank = (o: Partial<Draft> = {}): Draft => ({ name: "", category: "tops", subcategory: "T-shirt", colour: "#888888", colours: [], pattern: "plain", fabric: "", brand: "", size: "", fit: "regular", seasons: [], style_tags: [], price: null, purchase_date: null, wear_count: 0, favourite: false, notes: "", anchors: null, warmth: null, waterproof: null, windproof: null, breathability: null, formality: null, activities: [], weight_g: null, volume_l: null, rewear_limit: null, laundry: "clean", quantity: 1, ...o });
+const KEYS = Object.keys(blank()) as (keyof Draft)[];
+export const draftOf = (i: Item): Draft => { const d = Object.fromEntries(KEYS.map(k => [k, i[k]])) as unknown as Draft; return { ...d, price: i.price == null ? null : Number(i.price), volume_l: i.volume_l == null ? null : Number(i.volume_l), purchase_date: i.purchase_date ? String(i.purchase_date).slice(0, 10) : null }; };
+const num = (s: string) => (s === "" ? null : Number(s));
+export function ItemForm({ value: v, onChange, suggested }: { value: Draft; onChange: (d: Draft) => void; suggested?: string }) {
+  const set = <K extends keyof Draft>(k: K, x: Draft[K]) => onChange({ ...v, [k]: x }), t = traits({ ...v, id: "" } as unknown as Item);
+  const N = (k: "warmth" | "breathability" | "formality" | "weight_g" | "volume_l" | "rewear_limit", label: string, typical: number, min: number, max: number, step = 1, unit = "") => <label className="field">{label}<input type="number" min={min} max={max} step={step} value={v[k] ?? ""} placeholder={`${typical}${unit} (estimate)`} onChange={e => set(k, num(e.target.value))} /></label>;
+  const YN = (k: "waterproof" | "windproof", label: string, typical: boolean) => <label className="field">{label}<select value={v[k] == null ? "" : v[k] ? "y" : "n"} onChange={e => set(k, e.target.value === "" ? null : e.target.value === "y")}><option value="">{typical ? "Yes" : "No"} (estimate)</option><option value="y">Yes</option><option value="n">No</option></select></label>;
+  return <div className="grid gap-6">
+    <div className="grid sm:grid-cols-2 gap-4">
+      <label className="field sm:col-span-2">Name<input value={v.name} maxLength={80} required placeholder="For example: navy linen shirt" onChange={e => set("name", e.target.value)} /></label>
+      <label className="field">Category<select value={v.category} onChange={e => { const c = e.target.value as Category; onChange({ ...v, category: c, subcategory: Object.keys(TYPES[c])[0] }); }}>{Object.entries(CATEGORY_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+      <label className="field">Type<select value={v.subcategory} onChange={e => set("subcategory", e.target.value)}>{Object.keys(TYPES[v.category]).map(k => <option key={k}>{k}</option>)}</select>{suggested && <small>{suggested}</small>}</label>
+      <div className="field"><span>Colours</span><div className="flex gap-2 flex-wrap items-center"><input type="color" aria-label="Main colour" value={v.colour} onChange={e => set("colour", e.target.value)} />{v.colours.map((c, i) => <span key={i} className="flex items-center"><input type="color" aria-label={`Extra colour ${i + 1}`} value={c} onChange={e => set("colours", v.colours.map((x, j) => (j === i ? e.target.value : x)))} /><button type="button" className="px-2 min-h-11" aria-label={`Remove extra colour ${i + 1}`} onClick={() => set("colours", v.colours.filter((_, j) => j !== i))}>×</button></span>)}{v.colours.length < 4 && <button type="button" className="lnk text-sm" onClick={() => set("colours", [...v.colours, "#cccccc"])}>Add colour</button>}</div><small>The first one is the main colour.</small></div>
+      <label className="field">Pattern<select value={v.pattern} onChange={e => set("pattern", e.target.value)}>{PATTERNS.map(p => <option key={p}>{p}</option>)}</select></label>
+      <label className="field">Fit<select value={v.fit} onChange={e => set("fit", e.target.value)}>{FITS.map(p => <option key={p}>{p}</option>)}</select></label>
+      <label className="field">Fabric<input value={v.fabric} maxLength={60} onChange={e => set("fabric", e.target.value)} /></label>
+      <label className="field">Brand<input value={v.brand} maxLength={60} onChange={e => set("brand", e.target.value)} /></label>
+      <label className="field">Size<input value={v.size} maxLength={20} onChange={e => set("size", e.target.value)} /></label>
+    </div>
+    <div className="field"><span>Seasons</span><Chips label="Seasons" all={SEASONS} value={v.seasons} onChange={x => set("seasons", x)} /></div>
+    <div className="field"><span>Style</span><Chips label="Style" all={STYLES} value={v.style_tags} onChange={x => set("style_tags", x)} /></div>
+    <details><summary className="lnk list-item">Travel and weather details</summary><p className="mid my-3 max-w-[62ch]">The trip planner uses these. Leave a field empty to use a typical value for a {v.subcategory.toLowerCase()}. Typical values are always marked as estimates.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">{N("warmth", "Warmth, 0 to 5", t.warmth, 0, 5)}{N("breathability", "Breathability, 1 to 5", t.breath, 1, 5)}{N("formality", "Formality, 1 to 5", t.formal, 1, 5)}{N("weight_g", "Weight in grams", t.weight, 1, 20000)}{N("volume_l", "Packed volume in litres", t.volume, 0.1, 100, 0.1)}{N("rewear_limit", "Wears before washing", t.rewear, 1, 99)}{YN("waterproof", "Waterproof", t.waterproof)}{YN("windproof", "Windproof", t.windproof)}</div>
+      <div className="field mt-5"><span>Good for</span><Chips label="Activities" all={ACTIVITIES} value={v.activities} onChange={x => set("activities", x)} /></div></details>
+    <details><summary className="lnk list-item">Purchase, care and notes</summary><div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-3">
+      <label className="field">Price<input type="number" min={0} step="0.01" value={v.price ?? ""} onChange={e => set("price", num(e.target.value))} /></label><label className="field">Bought on<input type="date" value={v.purchase_date ?? ""} onChange={e => set("purchase_date", e.target.value || null)} /></label>
+      <label className="field">How many you own<input type="number" min={1} max={50} value={v.quantity} onChange={e => set("quantity", Math.max(1, Number(e.target.value)))} /></label><label className="field">Times worn<input type="number" min={0} value={v.wear_count} onChange={e => set("wear_count", Math.max(0, Number(e.target.value)))} /></label>
+      <label className="field">Laundry<select value={v.laundry} onChange={e => set("laundry", e.target.value as Draft["laundry"])}><option value="clean">Clean</option><option value="dirty">Dirty</option><option value="washing">In the wash</option></select></label>
+      <label className="field col-span-full">Notes<textarea rows={3} maxLength={1000} value={v.notes} onChange={e => set("notes", e.target.value)} /></label></div></details>
+  </div>;
+}

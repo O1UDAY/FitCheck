@@ -1,0 +1,6 @@
+graphify-out/
+.graphifyignore
+.claude/
+node_modules/
+.data/
+.env

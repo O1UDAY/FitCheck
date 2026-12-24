@@ -1,0 +1,119 @@
+# Toile
+
+A private digital wardrobe: clothes as cutouts, a fitting room on your own photo, a 3D closet, an outfit builder, lookbooks, style advice and a trip planner that packs the smallest bag.
+
+## Start on Windows
+
+You need Node.js 22 or newer. Open PowerShell in this folder.
+
+```powershell
+npm install
+```
+```powershell
+node scripts/setup-assets.mjs
+```
+```powershell
+npm run dev
+```
+
+Open http://localhost:3000, create an account, and press "Try it with sample clothes" to look around. The second command copies the browser runtimes and downloads about 45 MB of vision models. It skips models that are already there.
+
+Without any settings the site uses an embedded PostgreSQL (PGlite) and keeps everything in `.data`. Back up that folder to back up the site. Only one server may use it at a time.
+
+For a faster production run:
+
+```powershell
+npm run build
+```
+```powershell
+npm start
+```
+
+## Optional settings
+
+Copy `.env.example` to `.env.local` and fill in what you need.
+
+| Setting | What it adds | Without it |
+| --- | --- | --- |
+| `DATABASE_URL` | A PostgreSQL 15+ server | Embedded database in `.data/db` |
+| `FASHN_API_KEY` | Realistic AI try-on pictures (paid) | The fitting room says it is not set up |
+| `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window |
+| `SIGNUPS_PER_HOUR` | How many accounts one visitor may create in an hour | 20 |
+| `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |
+| `FILES_IN_DB` | Set to 1 to keep pictures in the database when the disk does not persist | Pictures are stored in `DATA_DIR` |
+
+## Checks
+
+| Command | Does |
+| --- | --- |
+| `npm run typecheck`, `npm run lint` | Static checks |
+| `npm test` | Unit tests for colour, rules, planner, solver, bag layout and garment warping |
+| `npm run build:e2e`, then `npm run e2e` | Browser tests in Microsoft Edge, including `audit.spec.ts` for every fault found in the December 2026 audit, on a production build, with a separate data folder and a local stand-in for the try-on service |
+
+Set `PEOPLE_DIR` to a folder with a full-body photo named `a.jpg` to include the three tests that need a real person. They are skipped otherwise.
+
+## Putting it online
+
+The site needs a Node server that stays running and a disk that persists. A serverless host does not fit as it is, because files are stored on disk, try-on jobs run inside the server process, and the solver runs in a second process.
+
+1. Set `APP_URL` to the public `https://` address. This also turns on secure cookies.
+2. Set `DATABASE_URL` and point `DATA_DIR` at the persistent disk. Migrations run at start.
+3. Run `npm ci`, `node scripts/setup-assets.mjs`, `npm run build`, `npm start` behind a reverse proxy that handles HTTPS and allows uploads of 40 MB. The proxy must add the visitor's address to `X-Forwarded-For`, because the limits on sign-up, login and reset are counted per visitor. Without a proxy a visitor can fake that address.
+4. Set up email first. Until then nobody can reset a password without access to the server.
+
+### Render
+
+`render.yaml` in the main folder describes the whole setup: one web service and one PostgreSQL database, both on the free plan. In Render choose New, Blueprint, and pick this repository. Limits of the free plan, read in December 2026:
+
+- The site sleeps after 15 minutes without visitors. The next visit takes about a minute.
+- The disk is wiped at every restart, so `FILES_IN_DB=1` keeps pictures in the database, which holds 1 GB.
+- **The free database expires after 30 days.** Render deletes it 14 days later unless it is upgraded, with every account, garment and photo in it. There are no backups.
+- The service has 512 MB of memory and a tenth of a processor, so planning a trip is slower than on your own computer.
+
+The browser tests also run over a database connection with pictures in the database: set `E2E_DB=1`. That uses the embedded database behind a small bridge, not a real PostgreSQL server.
+
+## How the trip planner decides
+
+1. Every activity gets a profile from `rules/activities.json`: usual walking, effort, indoors or outdoors, dress code. Anything you enter wins.
+2. Weather is read for the place and hours of that activity. Beyond about 16 days, averages of the same dates in the past five years are used and labelled "Past-year average".
+3. `rules/clothing.json` turns this into needs, such as rain protection or covered knees. You can change limits on the Packing rules page.
+4. Outfits are made from clean clothes you own and scored for weather, colour, style, dress code and pattern.
+5. A solver picks one outfit per activity for the whole trip together, within the weight, space and wear limits.
+
+There is no AI in any of these steps. The weather service receives only coordinates and dates.
+
+## Running costs
+
+| Part | Cost |
+| --- | --- |
+| Everything on your own computer | Free |
+| Background removal, pose detection, planner, solver | Free, they run in the browser or on the server |
+| Weather (Open-Meteo) | Free for non-commercial use. Commercial use needs a paid plan |
+| Realistic try-on (FASHN) | Paid per picture. This app asks for 1k resolution in balanced mode, listed as 1 credit when checked in December 2026. See their site for the price of a credit |
+| Hosting | A small always-on server with about 2 GB of memory, plus storage for photos |
+
+## Licences
+
+| Part | Licence |
+| --- | --- |
+| Next.js, React, Three.js, React Three Fiber, Drei, SWR, Zod, pg, HiGHS for JavaScript, ONNX Runtime Web | MIT |
+| MediaPipe Tasks, PGlite, sharp | Apache 2.0. sharp includes libvips, which is LGPL |
+| U²-Net small (background removal) | Apache 2.0 |
+| MediaPipe pose, segmentation and image models | Published by Google. Read the model cards before commercial use |
+| Weather data | Open-Meteo, CC BY 4.0. The credit on the Trips page must stay |
+| Sample clothes, studio form, closet and bags | Made for this project in code. No stock pictures |
+
+## What it cannot do
+
+- The quick preview lays pictures of clothes over your pose. It does not show size or drape, and your own clothes stay visible where new ones do not cover them.
+- Shoes and accessories are placed but do not bend or turn with the body.
+- The realistic try-on was tested only against a local stand-in, never against the paid service. Its request fields were compared with the FASHN documentation on 24 December 2026. That page marks the model as a preview and now recommends a newer service, the Agent API, for new projects.
+- Clothes in the 3D closet are shallow reliefs (samples) or flat photo cards (your uploads) unless you add a GLB file. A photo is not turned into a 3D model.
+- Weights and volumes are typical values until you enter your own. A bag that fits on paper may not close in real life.
+- Garment type suggestions come from a small general model and are often wrong for unusual pieces. Check them before saving.
+- Covered shoulders or head at religious places are mentioned in a note but not checked, because the wardrobe does not record sleeves.
+- On long trips each solving step stops after 7 seconds and shows the best plan it found. A trip with conflicts can need up to four steps. The page says so.
+- The warning about unsaved work appears for links, reload and closing the tab. The browser's Back button inside the site is not covered.
+- Pages may not be framed and may not load plugins, but there is no full content security policy for scripts yet. The 3D and cutout code would need changes first.
+- Pieces without a picture are used by advice, trips and the builder. The fitting room and the 3D room leave them out and say so.
+- The rules cover common weather and activities. They are not safety advice for mountains or extreme cold.
