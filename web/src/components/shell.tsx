@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-export const NAV: [string, string][] = [["/", "Home"], ["/wardrobe", "Wardrobe"], ["/fitting", "Fitting room"], ["/closet", "3D closet"], ["/builder", "Outfit builder"], ["/lookbooks", "Lookbooks"], ["/style", "Style advice"], ["/trips", "Trips"], ["/account", "Account"]];
+export const NAV: [string, string][] = [["/", "Home"], ["/wardrobe", "Wardrobe"], ["/fitting", "Fitting room"], ["/closet", "3D studio"], ["/builder", "Outfit builder"], ["/lookbooks", "Lookbooks"], ["/style", "Style advice"], ["/trips", "Trips"], ["/account", "Account"]];
 const MAIN = ["/", "/wardrobe", "/fitting", "/trips"];
 export function Shell({ children }: { children: React.ReactNode }) {
   const at = usePathname(), [more, setMore] = useState(false), on = (h: string) => (h === "/" ? at === "/" : at.startsWith(h)), cur = (h: string) => (on(h) ? { "aria-current": "page" as const } : {});

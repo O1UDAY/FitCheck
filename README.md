@@ -1,13 +1,14 @@
 # FitCheck
 
-A digital wardrobe with a fitting room, a 3D closet, an outfit builder and a trip planner that packs for you. Inside the app it is called Toile.
+A digital wardrobe with a fitting room, a 3D studio, an outfit builder and a trip planner that packs for you. Inside the app it is called Toile.
 
 ![Home](qa/screenshots/home-1440.png)
 
 - **Wardrobe:** upload photos of clothes. The background is removed in the browser.
 - **Fitting room:** a quick preview that follows the pose in your photo.
-- **3D closet and packing studio:** built with Three.js.
-- **Trips:** an outfit for every activity from real weather and the clothes you own, and the smallest bag that covers them. Fixed rules and a solver, no AI.
+- **3D studio:** a realistic man, woman or your own photo, with all your clothes in a side panel. Layers sit over each other.
+- **Trends:** what fashion magazines write about this season, matched with your clothes.
+- **Trips:** an outfit for every activity from real weather and the clothes you own, and the smallest bag that covers them. Upload an itinerary and it fills in dates, towns, activities and season. Fixed rules and a solver, no AI.
 
 ## Run it
 

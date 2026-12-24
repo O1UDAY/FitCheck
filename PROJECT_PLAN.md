@@ -23,6 +23,7 @@
 | `web/src/lib/trips` | Weather, rules, candidates, solver model |
 | `web/src/lib/fitting` | Pose, masks, garment warping |
 | `web/src/components` | Interface and 3D scenes |
+| `web/src/lib/body`, `web/public/body` | 3D people and garments, and which garment lies over which |
 | `web/tests` | Unit and browser tests |
 | `templates`, `tools` | Phase 0 templates and the garment renderer |
 
@@ -32,7 +33,7 @@
 2. Trip logic as tested pure functions.
 3. Trip pages, daily lookbook, checklist, 3D bag.
 4. Outfit builder, lookbooks, recommendations.
-5. 3D closet.
+5. 3D closet, later replaced by the 3D studio.
 6. Full test pass and documents.
 
 ## Acceptance criteria

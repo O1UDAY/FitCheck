@@ -26,6 +26,21 @@ export async function findPeople(c: HTMLCanvasElement): Promise<Pose[]> {
   }
   return found.sort((a, b) => size(b) - size(a));
 }
+/** How sure the model is, per pixel, that a pixel is the person, and that it is clothing. Read in overlapping squares, so edges stay sharp on tall photos. */
+export async function partMaps(c: HTMLCanvasElement, pose: Pose) {
+  const { seg } = await load(), W = c.width, H = c.height, xs = Object.values(pose).map(p => p[0]), ys = Object.values(pose).map(p => p[1]), tall = Math.max(...ys) - Math.min(...ys), x0 = Math.max(0, Math.min(...xs) - tall * 0.16), x1 = Math.min(W, Math.max(...xs) + tall * 0.16), y0 = Math.max(0, Math.min(...ys) - tall * 0.2), y1 = Math.min(H, Math.max(...ys) + tall * 0.12), side = Math.max(x1 - x0, (y1 - y0) * 0.44), n = Math.max(1, Math.ceil((y1 - y0 - side) / (side * 0.62)) + 1);
+  const person = new Float32Array(W * H), cloth = new Float32Array(W * H), sum = new Float32Array(W * H), cx = (x0 + x1) / 2;
+  for (let k = 0; k < n; k++) {
+    const top = n === 1 ? y0 : y0 + ((y1 - y0 - side) * k) / (n - 1), left = cx - side / 2, t = canvas(512, 512), g = t.getContext("2d")!; g.fillStyle = "#888"; g.fillRect(0, 0, 512, 512); g.drawImage(c, left, top, side, side, 0, 0, 512, 512);
+    const r = seg.segment(t), M = r.confidenceMasks!, w = M[0].width, h = M[0].height, bg = M[0].getAsFloat32Array(), cl = M[4].getAsFloat32Array();
+    for (let y = Math.max(0, Math.ceil(top)); y < Math.min(H, top + side); y++) for (let x = Math.max(0, Math.ceil(left)); x < Math.min(W, left + side); x++) {
+      const u = ((x - left) / side) * (w - 1), v = ((y - top) / side) * (h - 1), a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b, A = b * w + a, R = a < w - 1 ? 1 : 0, D = b < h - 1 ? w : 0, mix = (q: Float32Array) => (q[A] * (1 - fu) + q[A + R] * fu) * (1 - fv) + (q[A + D] * (1 - fu) + q[A + D + R] * fu) * fv, o = Math.min(1, 0.03 + Math.min(v, h - 1 - v) / (h * 0.18)), i = y * W + x;
+      person[i] += (1 - mix(bg)) * o; cloth[i] += mix(cl) * o; sum[i] += o;
+    }
+    M.forEach(m => m.close());
+  }
+  for (let i = 0; i < sum.length; i++) if (sum[i]) { person[i] /= sum[i]; cloth[i] /= sum[i]; } return { person, cloth };
+}
 export const size = (p: Pose) => Math.abs((p.lAnkle[1] + p.rAnkle[1]) / 2 - p.nose[1]);
 /** Red holds hair and face, green the hands, blue the forearms. These parts can stay in front of clothes. */
 export async function bodyMask(c: HTMLCanvasElement, pose: Pose): Promise<HTMLCanvasElement> {

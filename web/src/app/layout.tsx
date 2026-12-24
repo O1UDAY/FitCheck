@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   return (
-    <html lang="en" data-theme={user?.theme ?? "atelier"} className={[caslon, krona, tenor, hanken, albert, brico, archivo].map(f => f.variable).join(" ")}>
+    <html lang="en" data-theme={user?.theme ?? "gallery"} className={[caslon, krona, tenor, hanken, albert, brico, archivo].map(f => f.variable).join(" ")}>
       <body>{children}<ToastHost /></body>
     </html>
   );

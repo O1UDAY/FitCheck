@@ -1,5 +1,5 @@
 import { canvas, loadImage } from "../client";
-import { boxOf, FORM_BOX, FRAME, POINTS, wornImage } from "../figure";
+import { boxOf, MARKS, POINTS, WORN, wornImage } from "../figure";
 import { imageOf, slotOf, type Anchors, type Item } from "../items";
 import { bodySkeleton, bottomMap, garmentSkeleton, guessAnchors, kindOf, manual, similarity, topMap, type Layer, type Map2, type P, type Pose, type Skel } from "./warp";
 export type Pic = { c: HTMLCanvasElement; bounds: { x: number; y: number; w: number; h: number }; guess: Anchors | null; halves: [number, number] | null };
@@ -20,8 +20,9 @@ export function picture(item: Item): Promise<Pic> {
   })(); p.catch(() => pics.delete(key)); pics.set(key, p); }
   return p;
 }
-export const FORM_POSE: Pose = Object.fromEntries([...Object.entries(POINTS), ["lEar", [425, 155]], ["rEar", [575, 155]], ["nose", [500, 180]], ["lFoot", [450, 1740]], ["rFoot", [550, 1740]], ["lIndex", [298, 860]], ["rIndex", [702, 860]]].map(([k, v]) => [k, [(v as P)[0] - FRAME[0], (v as P)[1] - FRAME[1], 1]])) as Pose;
-export async function formPhoto() { const c = canvas(FRAME[2], FRAME[3]), g = c.getContext("2d")!, im = await loadImage("/garments/form.webp"); g.fillStyle = "#dedbd0"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, FORM_BOX[0] - FRAME[0], FORM_BOX[1] - FRAME[1], FORM_BOX[2], FORM_BOX[3]); return c; }
+/** The person shown until the user adds a photo. */
+export const FORM_POSE: Pose = Object.fromEntries(Object.entries(MARKS.form).map(([k, v]) => [k, [v[0] * 700, v[1] * 1740, 1]])) as Pose;
+export async function formPhoto() { const c = canvas(700, 1740), g = c.getContext("2d")!, im = await loadImage("/garments/form.webp"); g.fillStyle = "#e4e2dc"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return c; }
 export type Body = { W: number; H: number; pose: Pose; mask: { hair: HTMLCanvasElement; hands: HTMLCanvasElement; arms: HTMLCanvasElement } | null };
 export function splitMask(m: HTMLImageElement | HTMLCanvasElement, W: number, H: number): Body["mask"] {
   const s = canvas(W, H), g = s.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(m, 0, 0, W, H); const d = g.getImageData(0, 0, W, H);
@@ -38,6 +39,9 @@ function placement(item: Item, pic: Pic, body: Body): Part[] {
   const scale = Math.hypot(D.rShoulder[0] - D.lShoulder[0], D.rShoulder[1] - D.lShoulder[1]) / 276, hang = (a: P, A: P): Map2 => p => [A[0] + (p[0] - a[0]) * scale, A[1] + (p[1] - a[1]) * scale];
   if (slot === "shoes") {
     const foot = (s: "l" | "r"): Map2 => { const a = F[s + "Ankle"], A = D[s + "Ankle"], T = D[s + "Foot"] ?? A, out = Math.max(-0.35, Math.min(0.35, ((T[0] - A[0]) / (scale * 110)) * 0.5 + (s === "l" ? 0.05 : -0.05))); return p => { const y = p[1] - a[1]; return [A[0] + (p[0] - a[0]) * scale + y * scale * out, A[1] + y * scale]; }; };
+    // Sample shoes are photographed from the front with both ankles marked, so each shoe goes straight onto its foot.
+    const mark = item.sample_key ? MARKS[WORN[item.sample_key]] : undefined;
+    if (mark) { const z = (mark.wide[0] / W) * 735, f = (s: "l" | "r") => { const a = mark[s + "Ankle"], m = foot(s); return still(p => m([F[s + "Ankle"][0] + (p[0] - a[0] * W) * z, F[s + "Ankle"][1] + (p[1] - a[1] * H) * z])); }; return [{ x0: 0, x1: W / 2, f: f("l") }, { x0: W / 2, x1: W, f: f("r") }]; }
     const cut = own ? W / 2 : pic.halves?.[0];
     if (cut) return [{ x0: 0, x1: cut, f: own ? on(foot("l")) : still(p => foot("l")([450 + (p[0] - (b.x + cut) / 2) * k * 1.15, 1690 + (p[1] - b.y - b.h / 2) * k * 1.15])) }, { x0: cut, x1: W, f: own ? on(foot("r")) : still(p => foot("r")([550 + (p[0] - (cut + b.x + b.w) / 2) * k * 1.15, 1690 + (p[1] - b.y - b.h / 2) * k * 1.15])) }];
     // One shoe in the picture is used for both feet, mirrored.
@@ -49,6 +53,13 @@ function placement(item: Item, pic: Pic, body: Body): Part[] {
   if (slot === "waist") return all(on(similarity(F.lHip, F.rHip, D.lHip, D.rHip)));
   if (slot === "gloves") { const g = (s: "l" | "r"): Part => ({ x0: 0, x1: W, f: still(p => { const A = D[s + "Wrist"], z = (90 / b.w) * scale; return [A[0] + (p[0] - b.x - b.w / 2) * z * (s === "l" ? 1 : -1), A[1] + (p[1] - b.y) * z]; }) }); return [g("l"), g("r")]; }
   return all(on(slot === "umbrella" ? hang(F.rWrist, D.rWrist) : hang(F.lWrist, D.lWrist)));
+}
+/** Keeps a covered top inside the one worn over it: it may show at the neck and front opening, at the cuffs and below the hem, and nowhere else. */
+export function tuck(under: HTMLCanvasElement, over: HTMLCanvasElement[], body: Body): HTMLCanvasElement {
+  const D = bodySkeleton(body.pose), u = len2(D.lShoulder, D.rShoulder), a: P = [(D.lShoulder[0] + D.rShoulder[0]) / 2, (D.lShoulder[1] + D.rShoulder[1]) / 2], b: P = [(D.lHip[0] + D.rHip[0]) / 2, (D.lHip[1] + D.rHip[1]) / 2], L = len2(a, b), d: P = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], at = (p: P, k: number): P => [p[0] + d[0] * k, p[1] + d[1] * k];
+  const m = canvas(body.W, body.H), g = m.getContext("2d")!; for (const o of over) g.drawImage(o, 0, 0); g.lineCap = "butt"; const line = (p: P, q: P, w: number) => { g.lineWidth = w; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
+  line(at(a, -u * 0.6), at(b, u), u * 0.5); line(at(b, u * 0.16), at(b, u * 3), u * 2.4); for (const w of [D.lWrist, D.rWrist]) if (w) { g.beginPath(); g.arc(w[0], w[1], u * 0.2, 0, 7); g.fill(); }
+  const c = canvas(body.W, body.H), q = c.getContext("2d")!; q.drawImage(under, 0, 0); q.globalCompositeOperation = "destination-in"; q.drawImage(m, 0, 0); return c;
 }
 const len2 = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
 export type Drawn = { c: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number }; centre: P; unit: number };

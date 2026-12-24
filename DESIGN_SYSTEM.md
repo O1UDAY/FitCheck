@@ -1,9 +1,10 @@
 # Design system
 
-One set of components, five looks. A look is a block of tokens at the top of `web/src/app/globals.css`. Choose one in Account, under Look. The default for new accounts is `atelier`, set in `web/migrations/001_init.sql`.
+One set of components, six looks. A look is a block of tokens at the top of `web/src/app/globals.css`. Choose one in Account, under Look. The default is `gallery`, set in `web/migrations/005_gallery.sql`, which also moved accounts that still had the old default.
 
 | Look | Template | Character | Display type |
 | --- | --- | --- | --- |
+| `gallery` | Framer fashion templates, as inspiration | Warm off-white field, very large tight headings, black pill buttons, the figure in front of the headline | Archivo |
 | `atelier` | A, Luxury Fashion Atelier | Stone paper, charcoal ink, tailor's-chalk blue, square corners | Libre Caslon |
 | `cyber` | B, Futuristic Cyber Fashion Studio | Graphite, chrome, ice-blue accent | Krona One |
 | `board` | C, Pinterest Outfit Board | Pinboard tan, white card, berry accent, round corners | Bricolage Grotesque |
@@ -17,13 +18,13 @@ One set of components, five looks. A look is a block of tokens at the top of `we
 ## Rules
 
 - One filled button per area. Everything else is an outline button or an underlined link.
-- Garments are cutouts on a plain tile with one soft shadow. No frames, no stock photography.
+- Garments are cutouts on a plain tile with one soft shadow. No frames. Pictures of outfits show a dressed person, never an empty or undressed figure.
 - Sentence case. Controls name what happens: "Save outfit", then "Outfit saved."
 - Errors say what went wrong and what to do next.
 - Motion only answers an action. It stops when the system asks for reduced motion.
 - Touch targets are at least 40 px high, except small icons inside a layer row, which are 32 px wide and 44 px high.
 - Everything that can be dragged can also be done with a press and with the keyboard.
-- Any text on a tile uses `--tile-ink`. Browser tests check contrast of 4.5 to 1 (3 to 1 for large type) in all five looks.
+- Any text on a tile uses `--tile-ink`. Browser tests check contrast of 4.5 to 1 (3 to 1 for large type) in all six looks.
 - `.grid` defaults to one column that may shrink, so a sideways list never widens a phone page.
 
 ## 3D bag studios

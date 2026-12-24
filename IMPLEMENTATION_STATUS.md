@@ -10,7 +10,10 @@
 | Fitting room: pose-aware preview, layers, reshape, compare, save | Implemented and verified | A preview from pictures, not a realistic render |
 | Realistic AI try-on | Blocked by external dependency | Needs a paid FASHN key. Tested against a local stand-in only |
 | Sending email | Blocked by external dependency | Needs a Resend key. Failure handling is tested |
-| 3D closet | Implemented and verified | Uploads are flat cards unless a GLB file is added |
+| 3D studio: man, woman, side panel, layers, light, save | Implemented and verified | Replaces the 3D closet room. Cut follows the garment type, not the exact piece |
+| 3D studio on your own photo | Partially implemented | Front view only. Tried with one person's photos |
+| Itinerary upload: dates, towns, activities, season | Implemented and verified | Fixed rules. Scans cannot be read |
+| Seasonal trends | Implemented and verified | Counted from magazine headlines, checked every 6 hours |
 | Outfit builder and lookbooks | Implemented and verified |  |
 | Trip planner: destinations, activities, times, live weather, editable rules | Implemented and verified | No AI |
 | Outfit for every activity, alternatives, replacing, packing for the whole trip | Implemented and verified |  |

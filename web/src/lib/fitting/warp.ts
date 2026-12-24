@@ -1,4 +1,4 @@
-import { boxOf, POINTS } from "../figure";
+import { MARKS, WORN } from "../figure";
 import { slotOf, type Anchors, type Item } from "../items";
 export type P = [number, number];
 export type Pose = Record<string, [number, number, number]>;
@@ -19,8 +19,7 @@ export function bodySkeleton(pose: Pose): Skel {
 }
 /** The same points on the garment picture, in pixels of that picture. */
 export function garmentSkeleton(item: Item, w: number, h: number, found?: Anchors | null): Skel {
-  const own = item.anchors ?? found; if (own && !(item.sample_key && !item.anchors)) return Object.fromEntries(Object.entries(own).map(([k, v]) => [k, [v[0] * w, v[1] * h] as P]));
-  const b = boxOf(item); return Object.fromEntries(Object.entries(POINTS).map(([k, p]) => [k, [((p[0] - b[0]) / b[2]) * w, ((p[1] - b[1]) / b[3]) * h] as P]));
+  const own = item.anchors ?? (item.sample_key && MARKS[WORN[item.sample_key] ?? item.sample_key]) ?? found; return Object.fromEntries(Object.entries(own ?? {}).map(([k, v]) => [k, [v[0] * w, v[1] * h] as P]));
 }
 type Trunk = { at: (v: number) => P; half: (v: number) => number; dir: (v: number) => P; L: number };
 function trunk(s: Skel): Trunk {

@@ -47,4 +47,4 @@ export const SEASONS = ["spring", "summer", "autumn", "winter"];
 export const STYLES = ["Casual", "College", "Streetwear", "Old money", "Minimalist", "Winter", "Summer", "Date", "Formal", "Party", "Travel"];
 export const ACTIVITIES = ["sightseeing", "hiking", "beach", "gym", "business", "formal event", "dinner", "party", "travel", "relaxing", "snow sports"];
 export const CATEGORY_NAMES: Record<Category, string> = { tops: "Tops", bottoms: "Bottoms", footwear: "Footwear", accessories: "Accessories", basics: "Basics" };
-export const imageOf = (i: Pick<Item, "cutout_file" | "original_file">) => (i.cutout_file || i.original_file ? `/api/files/${i.cutout_file || i.original_file}` : "");
+export const imageOf = (i: Pick<Item, "cutout_file" | "original_file"> & { sample_key?: string | null }) => (i.sample_key ? `/garments/${i.sample_key}.webp` : i.cutout_file || i.original_file ? `/api/files/${i.cutout_file || i.original_file}` : "");

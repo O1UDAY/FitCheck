@@ -20,10 +20,10 @@ async function get<T>(url: string, params: Record<string, string>, hours: number
   await q("insert into weather_cache(key,data) values ($1,$2) on conflict (key) do update set data=excluded.data,fetched_at=now()", [u, JSON.stringify(data)]);
   return data;
 }
-export async function searchPlaces(name: string): Promise<Place[]> {
-  type R = { results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number; elevation?: number; timezone?: string }[] };
+export async function searchPlaces(name: string): Promise<(Place & { pop: number })[]> {
+  type R = { results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number; elevation?: number; timezone?: string; population?: number }[] };
   const j = await get<R>(HOSTS.geo, { name, count: "8", language: "en", format: "json" }, 720);
-  return (j.results ?? []).map(r => ({ name: r.name, region: r.admin1 ?? "", country: r.country ?? "", lat: r.latitude, lon: r.longitude, elevation: r.elevation ?? null, timezone: r.timezone ?? "UTC" }));
+  return (j.results ?? []).map(r => ({ name: r.name, region: r.admin1 ?? "", country: r.country ?? "", lat: r.latitude, lon: r.longitude, elevation: r.elevation ?? null, timezone: r.timezone ?? "UTC", pop: r.population ?? 0 }));
 }
 async function climate(p: Place, days: string[]) {
   const first = days[0], last = days.at(-1)!, thisYear = new Date().getUTCFullYear(), out: DayWeather[] = [];

@@ -1,5 +1,40 @@
 # Test report
 
+## 3D studio, itinerary upload, trends and new look, 24 December 2026
+
+The 3D closet room was replaced by a studio with a realistic person and a side panel. Later sections describe the app before this change where they mention the 3D closet, the mannequin or five looks.
+
+### Defects found and fixed while building
+
+| ID | Severity | Found | Fix |
+| --- | --- | --- | --- |
+| S-01 | P2 | Skin showed through at the neck, and legs were missing under a long shirt | Skin is hidden only where cloth really lies over it |
+| S-02 | P2 | Taking off trousers left the figure undressed | A plain grey layer stands in for a missing top or bottom |
+| S-03 | P2 | In the flat preview, sleeves and hems of covered layers stuck out of the coat | Covered layers are kept inside the outline of the outer one |
+| S-04 | P2 | The overcoat split and pointed between the legs | Its skirt hangs from the hips and no longer follows each leg |
+| S-05 | P3 | The jeans waistband stood out beside a T-shirt | The waistband is pressed in when a top covers it |
+| S-06 | P2 | "Manali" was read as a town in Tamil Nadu | Regions named in the itinerary, height for snow and hiking, and a shared country decide between towns |
+| S-07 | P2 | Text on trend pictures had a contrast of 3.3 to 1 in the Walk-in look | It uses the text colour made for tiles |
+| S-08 | P3 | New accounts opened in the old look | Migration 005 changes the default |
+
+### Tests
+
+| Check | Result |
+| --- | --- |
+| Production build, lint, TypeScript | Passed |
+| Unit tests | 112 of 112, 22 of them new |
+| Browser tests | All 70 passed on the final code, none skipped, in two runs. The two-city weather test failed once because the weather service answered "overloaded" (503), then passed three times in a row |
+| First full browser run | 57 passed, 10 failed, 3 skipped. One failure was S-07. Three were sign-ups that timed out in the first seconds after the server started on a busy computer, and passed when run again. Six tests still described the old room or picked the wrong field |
+| Itinerary from a real PDF | Dates 12 to 16 January, winter, Jaipur and Manali (Himachal Pradesh) and 9 activities were read, and the plan was made |
+| Try-on with a real person's photo | Two layered outfits inspected by eye. The photo stays on the test computer |
+
+### Limits
+
+- The cut comes from the type of garment and the colour from the piece. Prints, logos and exact size are not copied.
+- "You" shows the front only and was tried with one person's photos.
+- Itineraries that are scans or pictures cannot be read.
+- Trends are counted from magazine headlines, not from sales.
+
 ## Independent audit, 24 December 2026
 
 The app was audited as if someone else had built it. Older results are kept at the end as history and were not used as evidence.

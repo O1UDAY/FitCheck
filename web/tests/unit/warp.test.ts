@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxOf, POINTS } from "@/lib/figure";
+import { MARKS, POINTS } from "@/lib/figure";
 import { bodySkeleton, bottomMap, garmentSkeleton, guessAnchors, manual, newLayer, similarity, topMap, type P, type Pose, type Skel } from "@/lib/fitting/warp";
 import { wardrobe } from "./kit";
 const S = POINTS as Skel, w = wardrobe(), close = (a: P, b: P, t = 1) => { expect(Math.abs(a[0] - b[0])).toBeLessThan(t); expect(Math.abs(a[1] - b[1])).toBeLessThan(t); };
@@ -16,7 +16,7 @@ describe("bottoms", () => {
   it("changes nothing when garment and body agree", () => { const f = bottomMap(S, S); for (const p of [[500, 790], [440, 1200], [555, 1600]] as P[]) close(f(p).p, p, 3); });
   it("moves one leg alone", () => { const D = moved({ rKnee: [680, 1180], rAnkle: [760, 1600] }), f = bottomMap(S, D); close(f([550, 1650]).p, [760, 1600], 6); close(f([450, 1650]).p, [450, 1650], 3); });
 });
-it("reads sample joints from their place on the form", () => { const t = w.find(i => i.id === "shirt")!, b = boxOf(t), s = garmentSkeleton(t, 510, 640); close(s.lShoulder, [S.lShoulder[0] - b[0], S.lShoulder[1] - b[1]]); });
+it("reads the joints marked on a sample picture", () => { const t = { ...w.find(i => i.id === "shirt")!, sample_key: "shirt", anchors: null }, s = garmentSkeleton(t, 500, 400), m = MARKS.shirt_front; close(s.lShoulder, [m.lShoulder[0] * 500, m.lShoulder[1] * 400]); expect(s.lShoulder[0]).toBeLessThan(s.rShoulder[0]); expect(s.lWrist[1]).toBeGreaterThan(s.lElbow[1]); });
 it("widens and raises detected hip joints", () => { const pose = Object.fromEntries(Object.entries(S).map(([k, p]) => [k, [p[0], p[1], 1]])) as Pose; pose.lHip = [450, 850, 1]; pose.rHip = [550, 850, 1]; const b = bodySkeleton(pose); expect(b.rHip[0] - b.lHip[0]).toBeGreaterThan(190); expect(b.lHip[1]).toBeLessThan(850); });
 it("maps two points exactly", () => { const f = similarity([0, 0], [10, 0], [5, 5], [5, 25]); close(f([10, 0]), [5, 25], 0.01); close(f([5, 0]), [5, 15], 0.01); });
 it("applies hand adjustments and leaves a fresh layer alone", () => { const L = newLayer(w[0], 1), box = { x: 0, y: 0, w: 100, h: 200 }; close(manual(L, [50, 100], box, 100)([20, 30]), [20, 30], 0.01); close(manual({ ...L, x: 0.5, y: -0.25 }, [50, 100], box, 100)([20, 30]), [70, 5], 0.01); const warp = Array(24).fill(0); warp[0] = 0.1; const f = manual({ ...L, warp }, [50, 100], box, 100); close(f([0, 0]), [10, 0], 0.01); close(f([100, 200]), [100, 200], 0.01); });

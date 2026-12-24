@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* Every colour, typeface and corner comes from these tokens. A theme is one block. */
-:root, [data-theme="atelier"] { --bg:#e9e8df; --panel:#f6f3e8; --tile:#f1eee2; --tile-ink:var(--mid); --ink:#2b2b2e; --mid:#5f5e60; --line:#cbc9bc; --accent:#3d5c8f; --on:#ffffff; --bad:#9b2c2c; --ok:#2f6b46; --r:0px; --disp:var(--f-caslon); --body:var(--f-hanken); --dw:400; --ds:normal; --dt:-.012em; --scale:1; color-scheme:light; }
+:root, [data-theme="gallery"] { --bg:#eae9e4; --panel:#f5f4f0; --tile:#f1f0eb; --tile-ink:var(--mid); --ink:#161616; --mid:#5d5c58; --line:#cfcdc5; --accent:#161616; --on:#ffffff; --bad:#a3271f; --ok:#28633f; --r:3px; --disp:var(--f-archivo); --body:var(--f-hanken); --dw:560; --ds:104%; --dt:-.055em; --scale:1.06; color-scheme:light; }
+[data-theme="atelier"] { --bg:#e9e8df; --panel:#f6f3e8; --tile:#f1eee2; --tile-ink:var(--mid); --ink:#2b2b2e; --mid:#5f5e60; --line:#cbc9bc; --accent:#3d5c8f; --on:#ffffff; --bad:#9b2c2c; --ok:#2f6b46; --r:0px; --disp:var(--f-caslon); --body:var(--f-hanken); --dw:400; --ds:normal; --dt:-.012em; --scale:1; color-scheme:light; }
 [data-theme="cyber"] { --bg:#0b0c0f; --panel:#16181c; --tile:#444a54; --tile-ink:#eef0f3; --ink:#eef0f3; --mid:#a5acb5; --line:#33373e; --accent:#9fe8ff; --on:#08090b; --bad:#ff8d8d; --ok:#8be3ae; --r:8px; --disp:var(--f-krona); --body:var(--f-albert); --dw:400; --ds:normal; --dt:-.03em; --scale:.72; color-scheme:dark; }
 [data-theme="board"] { --bg:#dccfb9; --panel:#fbf8f1; --tile:#f3ecdf; --ink:#3a2a22; --mid:#6a5546; --line:#c4b295; --accent:#9c2f4a; --on:#ffffff; --bad:#9c2f2f; --ok:#4a6b3a; --r:16px; --disp:var(--f-brico); --body:var(--f-brico); --dw:800; --ds:75%; --dt:-.02em; --scale:1; color-scheme:light; }
 [data-theme="closet"] { --bg:#24170f; --panel:#1b110b; --tile:#8f7a62; --tile-ink:#140c07; --ink:#f1e6d6; --mid:#bfab93; --line:#4a3525; --accent:#c9a05c; --on:#1b110b; --bad:#ff9d8a; --ok:#a8cf9d; --r:4px; --disp:var(--f-tenor); --body:var(--f-hanken); --dw:400; --ds:normal; --dt:0; --scale:.9; color-scheme:dark; }
@@ -54,3 +55,36 @@
 @media (max-width:1100px) { body.in { padding-bottom:78px; } .toast { bottom:92px; } }
 html.dragging,html.dragging * { cursor:grabbing!important; user-select:none; }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
+/* Gallery: one open field, very large type, black pills. */
+[data-theme="gallery"] .btn,[data-theme="gallery"] .chip { border-radius:999px; } [data-theme="gallery"] .btn { font-weight:500; padding-inline:24px; }
+[data-theme="gallery"] h1,[data-theme="gallery"] h2 { line-height:.96; word-spacing:.07em; } [data-theme="gallery"] h3 { letter-spacing:-.03em; }
+[data-theme="gallery"] .stitch { border-top:1px solid var(--line); }
+/* Home opens on the outfit itself: the headline stands behind the figure. */
+.hero { position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); column-gap:clamp(16px,3vw,48px); height:min(calc(100dvh - 92px),960px); min-height:600px; }
+.hero h1 { grid-column:1/-1; grid-row:1; font-size:calc(clamp(52px,10.4vw,176px)*var(--scale)); line-height:.86; text-align:center; text-wrap:balance; }
+.hero .who { grid-column:2; grid-row:1/-1; height:100%; padding-top:clamp(56px,8.4vw,150px); z-index:1; min-height:0; } .hero .who .dressed { height:100%; }
+.hero .say { grid-column:1; grid-row:2; align-self:end; padding-bottom:26px; display:grid; gap:16px; z-index:2; } .hero .worn { grid-column:3; grid-row:2; align-self:end; padding-bottom:26px; z-index:2; }
+.hero .worn ul { display:grid; grid-template-columns:repeat(2,minmax(0,150px)); justify-content:end; gap:12px; }
+@media(max-width:900px){ .hero { display:flex; flex-direction:column; height:auto; min-height:0; } .hero .who { order:2; height:66dvh; padding-top:0; margin-top:-5vw; align-self:center; } .hero .say { order:3; padding-bottom:0; } .hero .worn { order:4; padding-bottom:0; } .hero .worn ul { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+/* 3D studio: the figure fills the screen and the clothes sit in a panel beside it. */
+.room3d{position:relative;display:grid;padding:0;place-items:stretch;place-content:stretch;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - 72px);min-height:560px;background:var(--back)}
+.room3d .st-stage{position:relative;height:100%;overflow:hidden;touch-action:none;cursor:grab;min-height:0}
+.room3d .st-stage:active{cursor:grabbing}
+.room3d .st-bar{position:absolute;left:clamp(16px,3vw,44px);top:20px;display:grid;gap:12px;justify-items:start;max-width:calc(100% - 440px)}
+.room3d .st-bar h1,.room3d .st-bar a{color:#fff;mix-blend-mode:difference}
+.room3d .st-tools{position:absolute;left:clamp(16px,3vw,44px);bottom:22px;display:flex;flex-wrap:wrap;gap:6px}
+.room3d .st-tools button{min-width:44px;height:44px;padding:0 13px;background:var(--panel);color:var(--ink);border-radius:999px;font-size:15px}
+.room3d .st-tools button:disabled{opacity:.45}
+.room3d .st-side{background:var(--panel);color:var(--ink);padding:22px;display:flex;flex-direction:column;gap:15px;overflow-y:auto;overscroll-behavior:contain}
+.room3d .st-rack{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+.room3d .st-rack button{width:100%;text-align:left}
+.room3d .st-rack button[aria-pressed=true] .garment,.room3d .st-rack button[aria-pressed=true]>:first-child{outline:2.5px solid var(--ink);outline-offset:-2px}
+.room3d .st-rack button:disabled{opacity:.5}
+.room3d .st-now li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.room3d .st-dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--panel);outline:1px solid var(--line)}
+.room3d .st-dot[aria-pressed=true]{outline:2.5px solid var(--ink)}
+.room3d summary{cursor:pointer;padding:6px 0}
+.pill{display:inline-block;background:var(--ink);color:var(--bg);padding:9px 17px;border-radius:999px}
+@media(max-width:900px){.room3d{display:block;height:auto}.room3d .st-stage{height:62dvh;min-height:380px}.room3d .st-bar{max-width:none;top:12px;gap:8px}.room3d .st-tools{top:12px;bottom:auto;left:auto;right:12px;flex-direction:column;align-items:flex-end}.room3d .st-rack{display:flex;overflow-x:auto;gap:12px;padding-bottom:6px}.room3d .st-rack li{flex:0 0 132px}}

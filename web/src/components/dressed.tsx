@@ -1,10 +1,20 @@
 "use client";
-import { boxOf, FORM_BOX, inFrame, WORN, wornImage, Z } from "@/lib/figure";
+import { useEffect, useRef, useState } from "react";
 import { imageOf, slotOf, type Item } from "@/lib/items";
-/** An outfit on the studio form. It shows how pieces go together, not how they fit a person. */
+import { Z } from "@/lib/figure";
+import { chosen, parts } from "@/lib/body/chosen";
+import { canShow, wear } from "@/lib/body/wear";
+/** An outfit worn by the studio figure. Without 3D it becomes a tidy flat lay of the same pieces. */
 export function Dressed({ items, className = "", onPick }: { items: Item[]; className?: string; onPick?: (i: Item) => void }) {
-  return <div className={`relative ${className}`} style={{ aspectRatio: "700/1740" }} role="img" aria-label={`Studio form wearing ${items.map(i => i.name).join(", ") || "nothing"}`}>
-    <img src="/garments/form.webp" alt="" className="absolute max-w-none" style={inFrame(FORM_BOX)} />
-    {items.filter(i => imageOf(i)).map(i => <img key={i.id} src={wornImage(i, imageOf(i))} alt="" onClick={onPick && (() => onPick(i))} className={`absolute max-w-none object-top ${onPick ? "cursor-pointer" : ""}`} style={{ ...inFrame(boxOf(i)), zIndex: Z[slotOf(i)], objectFit: i.sample_key && (WORN[i.sample_key] || true) ? "fill" : "contain" }} />)}
+  const box = useRef<HTMLDivElement>(null), [near, setNear] = useState(false), [src, setSrc] = useState(""), [flat, setFlat] = useState(false), key = items.map(i => `${i.id}${i.colour}${i.subcategory}${i.pattern}${i.fit}`).join();
+  useEffect(() => { const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { setNear(true); o.disconnect(); } }, { rootMargin: "200px" }); if (box.current) o.observe(box.current); return () => o.disconnect(); }, []);
+  useEffect(() => { if (!near) return; let on = true; (async () => { try { if (!items.some(canShow)) throw new Error("nothing to show"); const { outfitPicture } = await import("@/lib/body/snapshot"), me = parts(chosen()), w = wear(items, me.who), u = await outfitPicture({ ...me, clothes: w.clothes, extras: w.extras }); if (on) { setSrc(u); setFlat(false); } } catch { if (on) setFlat(true); } })(); return () => { on = false; }; /* the key stands for everything about the pieces that changes the picture */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [near, key]);
+  const show = items.filter(i => imageOf(i)).sort((a, b) => Z[slotOf(b)] - Z[slotOf(a)]);
+  return <div ref={box} className={`relative dressed ${className}`} style={{ aspectRatio: "700/1740" }} role="img" aria-label={`Figure wearing ${items.map(i => i.name).join(", ") || "nothing"}`}>
+    {flat ? <div className="absolute inset-0 grid gap-1 place-items-center content-center">{show.slice(0, 5).map(i => <img key={i.id} src={`${imageOf(i)}?w=512`} alt="" className="min-h-0 max-w-full object-contain" style={{ maxHeight: `${88 / Math.min(5, show.length)}%` }} />)}</div> : src ? <img src={src} alt="" className="absolute inset-0 size-full object-contain" /> : <div className="sk absolute inset-[6%_22%]" />}
+    {onPick && <div className="absolute inset-0">{show.map(i => { const [t, h, l, w] = AREA[slotOf(i)] ?? [90, 6, 40, 20]; return <button key={i.id} type="button" aria-label={i.name} title={i.name} onClick={() => onPick(i)} className="absolute" style={{ top: `${t}%`, height: `${h}%`, left: `${l}%`, width: `${w}%`, zIndex: Z[slotOf(i)] }} />; })}</div>}
   </div>;
 }
+/** Where each kind of piece sits on the figure, for pressing it. */
+const AREA: Partial<Record<string, [number, number, number, number]>> = { head: [3, 6, 38, 24], eyes: [8, 3, 40, 20], neck: [15, 8, 38, 24], outer: [18, 30, 12, 76], mid: [22, 26, 30, 40], shirt: [22, 26, 34, 32], base: [22, 26, 38, 24], bottom: [48, 42, 26, 48], shoes: [91, 7, 24, 52], hand: [52, 18, 2, 20], wrist: [46, 6, 72, 14] };

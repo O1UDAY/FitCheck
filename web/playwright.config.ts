@@ -9,6 +9,6 @@ export default defineConfig({
   webServer: [
     ...(process.env.E2E_DB ? [{ command: "node tests/e2e/pg-bridge.mjs", port: 3198 }] : []),
     { command: "node tests/e2e/fake-fashn.mjs", port: 3199 },
-    { command: "npx next start -p 3100 > .data-test/server.log 2>&1", port: 3100, timeout: 60_000, stdout: "ignore", env: { NEXT_DIST_DIR: ".next-e2e", DATA_DIR: path.resolve(".data-test", "e2e-" + run), FASHN_API_URL: "http://localhost:3199/v1", FASHN_API_KEY: "local-stub", FORECAST_URL: "http://localhost:3199/forecast", TRYON_TIMEOUT_MS: "4000", SIGNUPS_PER_HOUR: "1000", ...(process.env.E2E_DB ? { DATABASE_URL: "postgres://test:test@127.0.0.1:3198/test", FILES_IN_DB: "1" } : {}) } },
+    { command: "npx next start -p 3100 > .data-test/server.log 2>&1", port: 3100, timeout: 60_000, stdout: "ignore", env: { NEXT_DIST_DIR: ".next-e2e", DATA_DIR: path.resolve(".data-test", "e2e-" + run), FASHN_API_URL: "http://localhost:3199/v1", FASHN_API_KEY: "local-stub", FORECAST_URL: "http://localhost:3199/forecast", TREND_FEEDS: "http://localhost:3199/feed1,http://localhost:3199/feed2,http://localhost:3199/feed3", TRYON_TIMEOUT_MS: "4000", SIGNUPS_PER_HOUR: "1000", ...(process.env.E2E_DB ? { DATABASE_URL: "postgres://test:test@127.0.0.1:3198/test", FILES_IN_DB: "1" } : {}) } },
   ],
 });
