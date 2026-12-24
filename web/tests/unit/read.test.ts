@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deflateRawSync } from "node:zlib";
 import { fileText } from "../../src/lib/trips/file";
-import { datesIn, likeliest, readItinerary, seasonAt, timesIn } from "../../src/lib/trips/read";
+import { datesIn, likeliest, mapName, readItinerary, route, seasonAt, timesIn } from "../../src/lib/trips/read";
 const T = "2026-12-24", enc = (s: string) => new TextEncoder().encode(s);
 describe("dates and times", () => {
   it("reads the usual ways to write a date", () => { for (const s of ["12 January 2027", "Jan 12, 2027", "12th of January 2027", "2027-01-12", "12/01/2027", "Tue, 12-Jan-2027"]) expect(datesIn(s).list, s).toEqual([{ y: 2027, m: 1, d: 12 }]); });
@@ -50,3 +50,12 @@ describe("files", () => {
   it("says why a picture or a locked PDF cannot be read", async () => { await expect(fileText("a.jpg", new Uint8Array([255, 216, 255]))).rejects.toThrow("picture"); await expect(fileText("a.pdf", enc("%PDF-1.4\ntrailer <</Encrypt 9 0 R>>"))).rejects.toThrow("locked"); });
 });
 it("leaves no part of the date in an activity name", () => { for (const d of ["27 December 2026", "Sun 27 Dec 2026", "December 27, 2026", "27th December, 2026"]) { const names = JSON.stringify(readItinerary(`${d}: Fly to Jaipur, 9:30 am`, "2026-12-24")); expect(names, d).toContain("Fly to Jaipur"); expect(names, d).not.toMatch(/2[067]:? Fly/); } });
+
+describe("everyday itineraries", () => {
+  const T = (name: string, region: string, country: string, pop?: number) => ({ name, region, country, lat: name.length + region.length / 100, lon: country.length, elevation: 10, pop });
+  const MAP: Record<string, ReturnType<typeof T>[]> = { Panjim: [T("Panjim", "Goa", "India", 70991), T("Panjim", "Xinjiang", "China", 25307)], Delhi: [T("Delhi", "Delhi", "India", 11e6), T("Delhi", "California", "United States", 10755)], Kochi: [T("Kochi", "Kochi", "Japan", 332059), T("Kochi", "Kerala", "India", 633553)], Munnar: [T("Munnar", "Kerala", "India", 68205)], Thekkady: [T("Thekkady", "Kerala", "India")], Alappuzha: [T("Alappuzha", "Kerala", "India", 174176)], Kovalam: [T("Kovalam", "Kerala", "India", 25000), T("Kovalam", "Tamil Nadu", "India")] };
+  const stops = (text: string) => { const d = readItinerary(text, "2026-12-24"); return route(d, text, new Map(Object.entries(MAP))).map(x => `${x.day} ${x.place.name}, ${x.place.country}`); };
+  it("a chat message: the way home is not a stop, and Goa is in India", () => { for (const g of ["Goa", "goa"]) expect(stops(`${g} trip plan!!\n\n*28 Dec* - reach ${g} by flight 6E 5123, check in at Calangute\nevening beach n dinner\n*29 Dec* - Dudhsagar falls trek\n*1 Jan* fly back to Delhi`)).toEqual(["1 Panjim, India"]); });
+  it("an agency plan: every stage in order, with older town names", () => { expect(stops("KERALA 5N/6D PACKAGE\nTravel dates: 10/02/2027 to 15/02/2027\nDay 1: Arrival Cochin - Munnar (130 km / 4 hrs)\nDay 2: Munnar sightseeing\nTea gardens, Echo Point.\nDay 3: Munnar - Thekkady\nDay 4: Thekkady - Alleppey\nHouseboat check-in at 12:00 noon.\nDay 5: Alleppey - Kovalam\nBeach visit.\nDay 6: Departure from Trivandrum airport")).toEqual(["1 Kochi, India", "1 Munnar, India", "3 Thekkady, India", "4 Alappuzha, India", "5 Kovalam, India"]); });
+  it("knows older names", () => { expect(mapName("goa")).toBe("Panjim"); expect(mapName("Jaipur")).toBe("Jaipur"); });
+});

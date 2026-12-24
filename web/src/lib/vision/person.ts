@@ -41,6 +41,21 @@ export async function partMaps(c: HTMLCanvasElement, pose: Pose) {
   }
   for (let i = 0; i < sum.length; i++) if (sum[i]) { person[i] /= sum[i]; cloth[i] /= sum[i]; } return { person, cloth };
 }
+/** The height at which the top ends: where the colour of the clothes changes most, somewhere around the hips. */
+export function hemOf(d: Uint8ClampedArray, cloth: Float32Array, j: Pose, W: number, H: number) {
+  const sh = (j.lShoulder[1] + j.rShoulder[1]) / 2, hip = (j.lHip[1] + j.rHip[1]) / 2, knee = (j.lKnee[1] + j.rKnee[1]) / 2, xl = Math.min(j.lHip[0], j.rHip[0]), xr = Math.max(j.lHip[0], j.rHip[0]), a = Math.max(0, Math.round(hip - (hip - sh) * 0.3)), b = Math.min(H, Math.round(hip + (knee - hip) * 0.55)), rows: [number, number, number][] = [];
+  for (let y = a; y < b; y++) { const s = [0, 0, 0]; let n = 0; for (let x = Math.max(0, Math.round(xl)); x < Math.min(W, xr); x += 2) { const i = y * W + x; if (cloth[i] > 0.5) { for (let q = 0; q < 3; q++) s[q] += d[i * 4 + q]; n++; } } rows.push(n > 3 ? [s[0] / n, s[1] / n, s[2] / n] : rows.at(-1) ?? [0, 0, 0]); }
+  const span = Math.max(4, Math.round(H * 0.008)); let hem = Math.round(hip), best = 0; for (let y = span; y < rows.length - span; y++) { let e = 0; for (let q = 0; q < 3; q++) { let u = 0, v = 0; for (let o = 1; o <= span; o++) { u += rows[y - o][q]; v += rows[y + o - 1][q]; } e += Math.abs(u - v) / span; } if (e > best) { best = e; hem = a + y; } } return hem;
+}
+export type WornPart = "Top" | "Bottom";
+/** When the clothes in a picture are on a person, gives the top and the bottom without the person. Null when nobody is wearing them. `sure` is false without a face, because tan cloth can look like skin. */
+export async function wornParts(c: HTMLCanvasElement, subject: HTMLCanvasElement): Promise<{ parts: Partial<Record<WornPart, HTMLCanvasElement>>; sure: boolean } | null> {
+  const { seg } = await load(), r = seg.segment(c), M = r.confidenceMasks!, skin = M[2].getAsFloat32Array(), face = M[3].getAsFloat32Array(), hair = M[1].getAsFloat32Array(); let f = 0, s = 0, h = 0; for (let i = 0; i < face.length; i++) { if (face[i] > 0.6) f++; if (hair[i] > 0.7) h++; if (skin[i] > 0.6) s++; } M.forEach(m => m.close()); const all = face.length, sure = f / all > 0.0015 && h / all > 0.0008; if (!sure && s / all < 0.02) return null;
+  const j = (await findPeople(c))[0]; if (!j || Math.min(j.lShoulder[2], j.rShoulder[2]) < (sure ? 0.6 : 0.9)) return null;
+  const W = c.width, H = c.height, { cloth } = await partMaps(c, j), d = c.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data, a = subject.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data, seesHips = Math.min(j.lHip[2], j.rHip[2]) > 0.5 && (j.lHip[1] + j.rHip[1]) / 2 < H * 0.97, hem = seesHips ? hemOf(d, cloth, j, W, H) : H, ankle = (j.lAnkle[1] + j.rAnkle[1]) / 2, out: Partial<Record<WornPart, HTMLCanvasElement>> = {};
+  for (const [k, y0, y1] of [["Top", 0, seesHips ? hem - H * 0.004 : H], ["Bottom", hem + H * 0.004, Math.min(H, ankle + H * 0.012)]] as const) { const o = canvas(W, H), g = o.getContext("2d", { willReadFrequently: true })!, q = g.createImageData(W, H); let n = 0; for (let y = Math.max(0, Math.round(y0)); y < y1; y++) for (let x = 0; x < W; x++) { const i = y * W + x, t = Math.min(1, Math.max(0, (cloth[i] - 0.35) / 0.3)), v = Math.min(a[i * 4 + 3], 255 * t); q.data[i * 4 + 3] = v; if (v > 128) n++; } if (n > W * H * 0.015) { g.putImageData(q, 0, 0); out[k] = o; } }
+  return out.Top || out.Bottom ? { parts: out, sure } : null;
+}
 export const size = (p: Pose) => Math.abs((p.lAnkle[1] + p.rAnkle[1]) / 2 - p.nose[1]);
 /** Red holds hair and face, green the hands, blue the forearms. These parts can stay in front of clothes. */
 export async function bodyMask(c: HTMLCanvasElement, pose: Pose): Promise<HTMLCanvasElement> {

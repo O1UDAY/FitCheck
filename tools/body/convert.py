@@ -141,6 +141,108 @@ def lengthen(G, w, person):
     G = G.copy(); d = np.maximum(y0 - G[:, 1], 0) * (arm < .3); t = np.clip(d / (y0 - low), 0, 1); k = (y0 - knee) / (y0 - low); G[:, 1] = np.where(d > 0, y0 - d * (1 + (k - 1) * t), G[:, 1]); G[:, 0] *= 1 + .2 * t; G[:, 2] = G[:, 2] * (1 + .3 * t) + .06 * t; print(person, "knee at", round(knee / 10 + .07, 3))
     return G, t
 
+def settle(G, faces, person):
+    """Lays the hood down on the back, close to the neck, and evens out the creases of the hoodie."""
+    G = G.copy(); at = {b["name"]: np.array(b["at"]) * 10 for b in man["people"][person]["bones"]}; neck, y0 = at["neck01"], at["neck01"][1] - .35
+    e = np.array([(x[0], y[0]) for f in faces for x, y in zip(f, f[1:] + f[:1])]); e = np.vstack([e, e[:, ::-1]]); deg = np.maximum(np.bincount(e[:, 0], minlength=len(G)), 1); edge = np.zeros(len(G), bool)
+    c = {}
+    for f in faces:
+        for x, y in zip(f, f[1:] + f[:1]): k = (min(x[0], y[0]), max(x[0], y[0])); c[k] = c.get(k, 0) + 1
+    for (a, b), n in c.items():
+        if n == 1: edge[[a, b]] = True
+    k = np.clip((G[:, 1] - y0) / .5, 0, 1); G[:, 0] *= 1 - .36 * k * np.clip((np.abs(G[:, 0]) - .55) / .8, 0, 1); G[:, 1] -= k * .28 * np.clip((np.abs(G[:, 0]) - .5) / .8, 0, 1)
+    for _ in range(14):
+        S = np.stack([np.bincount(e[:, 0], G[e[:, 1], i], len(G)) / deg for i in range(3)], 1); G = np.where(edge[:, None], G, G * .45 + S * .55)
+    return G
+
+# Cloth is shaped on the figure as it stands (pose.json, made by pose.mjs), then carried back to the library's pose.
+POSED = {k: np.array(v) for k, v in json.load(open(OUT + "/pose.json")).items()}
+NAMES = kept
+ARM = [i for i, n in enumerate(NAMES) if re.match("(upperarm|lowerarm|wrist)", n)]
+SIDE = {s: [i for i, n in enumerate(NAMES) if re.match("(upperleg|lowerleg|foot)", n) and n.endswith(s)] for s in "LR"}
+def frames(w, who):
+    M = np.einsum("vb,brc->vrc", w, POSED[who]); M[:, :, 3] *= 10; return M
+def stand(P, w, who): M = frames(w, who); return np.einsum("vrc,vc->vr", M[:, :, :3], P) + M[:, :, 3]
+def rest(Q, w, who): M = frames(w, who); return np.linalg.solve(M[:, :, :3], (Q - M[:, :, 3])[..., None])[..., 0]
+def edges(faces, n):
+    e = np.array([(x[0], y[0]) for f in faces for x, y in zip(f, f[1:] + f[:1])]); return np.vstack([e, e[:, ::-1]])
+def even(V, e, times, k=.6, w=None):
+    """Evens out values over neighbouring points."""
+    deg = np.maximum(np.bincount(e[:, 0], minlength=len(V)), 1); m = k if w is None else (k * w)[:, None]
+    for _ in range(times): V = V + m * (np.stack([np.bincount(e[:, 0], V[e[:, 1], c], len(V)) for c in range(V.shape[1])], 1) / deg[:, None] - V)
+    return V
+def relax_shoulders(who):
+    """Lowered arms leave a ball of muscle at the shoulder. This lets it settle into a normal slope."""
+    P, ids = BODY[who], skin_ids; Q = stand(P, W, who); at = {b["name"]: np.array(b["at"]) * 10 for b in man["people"][who]["bones"]}; e = edges(skin_faces, len(P)); w = np.zeros(len(P))
+    for s in "LR":
+        i = NAMES.index("upperarm01." + s); c = POSED[who][i][:, :3] @ at["upperarm01." + s] + POSED[who][i][:, 3] * 10; d = np.linalg.norm(Q - c, axis=1); w = np.maximum(w, np.clip((2.1 - d) / 1.1, 0, 1))
+    mask = np.zeros(len(P)); mask[ids] = 1; Q2 = even(Q, e, 34, .6, w * mask); out = P.copy(); m = (w * mask) > 0; out[m] = rest(Q2[m], W[m], who); return out
+
+def outside(Q, w, who, gap):
+    """Moves points that went into the body back out."""
+    B = stand(BODY[who], W, who); N = normals(B, skin_faces)[skin_ids].astype("f4"); B = B[skin_ids].astype("f4"); bb = (B * B).sum(1); Q = Q.copy()
+    for a in range(0, len(Q), 2000):
+        q = Q[a:a + 2000].astype("f4"); d = (q * q).sum(1)[:, None] + bb - 2 * q @ B.T; k = np.argpartition(d, 4, 1)[:, :4]; n = N[k].mean(1); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); far = ((q[:, None] - B[k]) * n[:, None]).sum(2).mean(1); near = np.take_along_axis(d, k, 1).min(1) < 1.2
+        Q[a:a + 2000] += np.where(near & (far < gap), gap - far, 0)[:, None] * n
+    return Q
+
+def together(Q, D_, reach):
+    """Cloth that lies close together moves together, so trims, plackets and pockets stay on the garment."""
+    q = Q.astype("f4"); qq = (q * q).sum(1); out = np.zeros_like(D_)
+    for a in range(0, len(q), 1500):
+        d = np.maximum(qq[a:a + 1500, None] + qq - 2 * q[a:a + 1500] @ q.T, 0); g = np.exp(-d / (2 * reach * reach)); g[d > (3 * reach) ** 2] = 0; out[a:a + 1500] = (g @ D_) / g.sum(1, keepdims=True)
+    return out
+
+def hang(Q, on, top, low, axis, close, give):
+    """Lets cloth fall straight from its widest place: going down, the outline may only narrow slowly."""
+    B, L = 48, 44; c = axis(Q[:, 1]); dx, dz = Q[:, 0] - c[:, 0], Q[:, 2] - c[:, 1]; rad = np.hypot(dx, dz); th = ((np.arctan2(dz, dx) / (2 * np.pi)) % 1) * B; y = np.clip((top - Q[:, 1]) / (top - low), 0, 1) * (L - 1); m = on & (Q[:, 1] < top + .15)
+    R = np.zeros((L, B)); np.maximum.at(R, (y[m].round().astype(int), th[m].astype(int) % B), rad[m])
+    for _ in range(8): R = np.where(R > 0, R, np.maximum(np.maximum(np.roll(R, 1, 1), np.roll(R, -1, 1)), np.maximum(np.vstack([R[:1], R[:-1]]), np.vstack([R[1:], R[-1:]]))))
+    S = R.copy()
+    for i in range(1, L): S[i] = np.maximum(R[i], S[i - 1] * (1 - close))
+    add = (S - R) * give
+    for _ in range(3): add = (add + np.roll(add, 1, 1) + np.roll(add, -1, 1) + np.vstack([add[:1], add[:-1]]) + np.vstack([add[1:], add[-1:]])) / 5
+    # Falling cloth gathers in a few soft folds that grow towards the hem.
+    a = np.arange(B) / B * 2 * np.pi; f = (np.sin(a * 5 + .7) + .6 * np.sin(a * 8 + 2.1) + .4 * np.sin(a * 13 + 4)) / 2; add = add + (np.linspace(0, 1, L)[:, None] ** 1.4) * f[None] * .055 * give
+    i0 = np.floor(y).astype(int); i1 = np.minimum(i0 + 1, L - 1); j0 = np.floor(th).astype(int) % B; j1 = (j0 + 1) % B; u, v = y - i0, th - np.floor(th)
+    A_ = (add[i0, j0] * (1 - v) + add[i0, j1] * v) * (1 - u) + (add[i1, j0] * (1 - v) + add[i1, j1] * v) * u; A_ = np.where(m, A_, 0) * np.clip((top - Q[:, 1]) / .5, 0, 1)
+    out = Q.copy(); out[:, 0] += dx / np.maximum(rad, 1e-6) * A_; out[:, 2] += dz / np.maximum(rad, 1e-6) * A_; return out
+
+# Room between the skin and what is worn over other clothes.
+GAPS = {"knit": .16, "rib": .16, "hoodie": .2, "cardigan": .2, "puffer": .24, "coat": .26, "blazer": .2, "blazer_double": .2, "jeans": .14, "trousers_wide": .14}
+# How much each garment is evened out, how fast it narrows going down, and how far it follows that fall.
+DRAPE = {"tee": (16, .0025, .9), "tee_long": (16, .004, .85), "polo": (3, .003, .3), "shirt": (10, .004, .8), "shirt_plain": (14, .003, .85), "knit": (6, .005, .8), "rib": (6, .005, .8), "hoodie": (1, .006, .6), "cardigan": (8, .006, .75), "puffer": (2, .004, .6), "coat": (6, .002, 0), "blazer": (6, .007, .55), "blazer_double": (6, .007, .55), "jeans": (14, .004, .9), "jeans_loose": (1, .004, .5), "trousers": (3, .008, .5), "trousers_wide": (6, .003, .85)}
+def drape(name, G0, faces0, w0, who):
+    # Panels that only touch are joined first, or the seams would open.
+    _, first, inv = np.unique((G0 / .03).round().astype(int), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); n = np.bincount(inv)
+    mean = lambda V: np.stack([np.bincount(inv, V[:, c], len(n)) / n for c in range(V.shape[1])], 1)
+    G, w = mean(G0), mean(w0); faces = [[(int(inv[a]), c) for a, c in f] for f in faces0]; return G0 + (drape_(name, G, faces, w, who) - G)[inv]
+
+def drape_(name, G, faces, w, who):
+    times, close, give = DRAPE[name]; Q = stand(G, w, who); Q0 = Q.copy(); e = edges(faces, len(G)); at = {b["name"]: np.array(b["at"]) * 10 for b in man["people"][who]["bones"]}
+    # Buttons, badges and pockets that are separate parts keep their shape and ride on the cloth.
+    comp = pieces(len(G), faces); sizes = np.bincount(comp, minlength=len(G)); big = sizes[comp] > 400; arm = w[:, ARM].sum(1); neck = at["neck01"][1] + (9 if name == "hoodie" else 0); bottom = name in ("jeans", "jeans_loose", "trousers", "trousers_wide")
+    calm = np.where(big, 1, 0) * (1 if bottom else np.maximum(np.clip((neck - 1.25 - Q[:, 1]) / .5, 0, 1), np.clip((np.abs(Q[:, 0]) - .95) / .45, 0, 1))); 
+    if name in ("coat", "blazer", "blazer_double", "cardigan", "puffer"):
+        # Open fronts, vents and hems stay as they were cut.
+        c = collections.Counter((min(a, b), max(a, b)) for a, b in e[:len(e) // 2]); rim = np.zeros(len(G)); rim[[i for k, n in c.items() if n == 1 for i in k]] = 1
+        for _ in range(3): rim = np.maximum(rim, even(rim[:, None], e, 1, 1)[:, 0])
+        calm = calm * (1 - np.clip(rim * 1.5, 0, 1)) * (np.clip((Q[:, 1] - at["root"][1]) / 1.5, 0, 1) if name == "coat" else 1)
+    Q = even(Q, e, times, .6, calm); up = (Q[:, 1] > at["root"][1])[:, None]; Q = np.where(up | (name != "coat"), outside(Q, w, who, GAPS.get(name, .09)), Q)
+    if bottom:
+        crotch = at["upperleg01.L"][1] - .9; low = Q[:, 1].min()
+        for s in "LR":
+            on = (Q[:, 0] > 0) == (Q0[:, 0][w[:, SIDE[s]].sum(1) > .8].mean() > 0); h, k, f = (stand(at[n][None], np.eye(len(NAMES))[[NAMES.index(n)]], who)[0] for n in ("upperleg01." + s, "lowerleg01." + s, "foot." + s)); axis = lambda y, h=h, k=k, f=f: np.stack([np.interp(y, [f[1], k[1], h[1]], [f[i], k[i], h[i]]) for i in (0, 2)], 1)
+            Q = hang(Q, on, crotch, low, axis, close, give)
+    else:
+        on = arm < .35; z = Q[on & (Q[:, 1] < neck - 2)][:, 2]; mid = (z.min() + z.max()) / 2; chest = at["upperarm01.L"][1] - 1.55; low = Q[on][:, 1].min(); Q = hang(Q, on, chest, low, lambda y: np.stack([np.zeros_like(y), np.full_like(y, mid)], 1), close, give)
+    Q = np.where(big[:, None], even(Q, e, 3, .5, calm), Q)  # collars and necklines keep their shape
+    D_ = Q - Q0; main, small = np.where(big)[0], np.where(~big)[0]
+    if len(small):
+        for c in np.unique(comp[small]):
+            ids = small[comp[small] == c]; o = Q0[ids].mean(0); k = np.argsort(((Q0[main] - o) ** 2).sum(1))[:6]; D_[ids] = D_[main[k]].mean(0)
+    return rest(Q0 + together(Q0, D_, .07 if name in ("shirt", "shirt_plain", "blazer", "coat") else .11), w, who)
+
 SYS, S1, S2, P2, H2, H3, SU = (f"{A}/src/{x}/clothes/" for x in ("makehuman_system_assets_cc0", "shirts01_cc0", "shirts02_ccby", "pants02_ccby", "shoes02_ccby", "shoes03_ccby", "suits01_cc0"))
 upper, lower = (lambda n, lo, hi: lo > -.5), (lambda n, lo, hi: lo < -5)
 every = lambda n, lo, hi: True
@@ -155,12 +257,15 @@ GARMENTS = {
     "sneakers": (H2 + "culturalibre_sneakers", every), "tennis": (H2 + "punkduck_tennis_shoes", socks), "runners": (H2 + "punkduck_running_shoes_01", every), "monk": (H2 + "mindfront_shoes_monk_strap_male", lambda n, lo, hi: n != 540), "oxford": (H2 + "mindfront_shoes_oxford_male", lambda n, lo, hi: n != 184), "biker": (H3 + "mindfront_shoes_biker_boots_male", every), "boots": (H3 + "punkduck_medieval_boots", every), "sandals": (H2 + "elvs_male_flip_flop_sandals1", every),
     "blazer": (SU + "toigo_male_suit_3", lambda n, lo, hi: n == 4256 or (n < 100 and lo > 2 and hi < 3.2)), "blazer_double": (SU + "toigo_male_double-breasted_suit", lambda n, lo, hi: n == 1694 or (n < 100 and lo > 1.5 and hi < 3.2)),
     "suit_a": (SYS + "male_elegantsuit01", every), "suit_b": (SU + "toigo_male_suit_3", every), "suit_c": (SU + "toigo_male_double-breasted_suit", every), "suit_d": (SU + "toigo_suit_with_dinner_jacket", every), "suit_e": (SU + "toigo_male_suit_tie_and_jacket", every),
-    "hair_man": (f"{A}/src/makehuman_system_assets_cc0/hair/short02", every), "hair_man2": (f"{A}/src/makehuman_system_assets_cc0/hair/short04", every), "hair_woman": (f"{A}/src/makehuman_system_assets_cc0/hair/bob01", every), "hair_woman2": (f"{A}/src/makehuman_system_assets_cc0/hair/bob02", every),
+    "hair_man": (f"{A}/src/makehuman_system_assets_cc0/hair/short01", every), "hair_man2": (f"{A}/src/makehuman_system_assets_cc0/hair/short04", every), "hair_woman": (f"{A}/src/makehuman_system_assets_cc0/hair/ponytail01", every), "hair_woman2": (f"{A}/src/makehuman_system_assets_cc0/hair/long01", every),
     "brows": (f"{A}/src/makehuman_system_assets_cc0/eyebrows/eyebrow006", every), "lashes": (f"{A}/src/makehuman_system_assets_cc0/eyelashes/eyelashes02", every), "eyes": (f"{A}/src/makehuman_system_assets_cc0/eyes/high-poly", every),
 }
 man = json.load(open(OUT + "/manifest.json")) if os.path.exists(OUT + "/manifest.json") else {"meshes": {}}
 mid = lambda P, *n: (np.mean([P[rig["joints"][x]].mean(0) for x in n], 0) * .1).round(5).tolist()
 man["people"] = {k: {"face": {"eyeL": mid(P, "eye.L____head"), "eyeR": mid(P, "eye.R____head"), "mouth": mid(P, *[x for x in rig["joints"] if x.startswith("oris0")])}, "bones": bones(P), "height": float((P[skin_ids, 1].max() - P[skin_ids, 1].min()) * .1), "floor": float(P[skin_ids, 1].min() * .1)} for k, P in BODY.items()}
+RAW = dict(BODY)
+for k in BODY: BODY[k] = relax_shoulders(k)
+SKIN_N.update({k: normals(P, skin_faces) for k, P in BODY.items()})
 for who, P in BODY.items():
     if ONLY and "body" not in ONLY: break
     m, vs = write("body", who, P, buv, skin_faces, P, W, {}); man["meshes"]["body"] = m
@@ -176,11 +281,14 @@ for name, (folder, want) in GARMENTS.items():
     faces = [f for f in faces if comp[f[0][0]] in keep]; used = np.array(sorted({a for f in faces for a, _ in f})); re_ = {o: i for i, o in enumerate(used)}; faces = [[(re_[a], c) for a, c in f] for f in faces]
     w = (W[b[0]] * np.abs(b[1])[..., None]).sum(1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     wears = not re.match("hair|brows|lashes|eyes", name)
-    for who, P in BODY.items():
+    for who, P in RAW.items():
         G = fit(b, P)[used]
         own = w[used]
         if name == "coat":
             G, t_ = lengthen(G, own, who); hip = next(i for i, x in enumerate(man["people"][who]["bones"]) if x["name"] == "root"); k = np.clip(t_ * 1.6, 0, 1)[:, None] * .92; own = own * (1 - k); own[:, hip] += k[:, 0]
+        if name == "hoodie": G = settle(G, faces, who)
+        if name == "hair_woman2": k = np.clip((6.1 - G[:, 1]) / 1.2, 0, 1); G = G.copy(); G[:, 2] -= k * np.where(G[:, 2] < .35, .72, 0); G[:, 1] = np.where(G[:, 1] < 6, 6 - (6 - G[:, 1]) * .5, G[:, 1])
+        if name in DRAPE: G = drape(name, G, faces, own, who)
         hides = [int(i) for i in b[4] if i < 13380] if wears else []
         if hides and "suit" in clo: hides = covered(hides, G, who)
         both = sorted(set(hides) & set(both)) if who == "woman" and wears else hides

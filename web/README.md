@@ -98,7 +98,8 @@ There is no AI in any of these steps. The weather service receives only coordina
 | --- | --- |
 | Next.js, React, Three.js, React Three Fiber, Drei, SWR, Zod, pg, HiGHS for JavaScript, ONNX Runtime Web | MIT |
 | MediaPipe Tasks, PGlite, sharp | Apache 2.0. sharp includes libvips, which is LGPL |
-| U²-Net small (background removal) | Apache 2.0 |
+| ISNet, packed by IMG.LY (background removal) | MIT |
+| U²-Net small (background removal on devices that cannot run ISNet) | Apache 2.0 |
 | MediaPipe pose, segmentation and image models | Published by Google. Read the model cards before commercial use |
 | Weather data | Open-Meteo, CC BY 4.0. The credit on the Trips page must stay |
 | 3D people and clothes, and the sample pictures made from them | MakeHuman library, CC0 and CC BY. Authors are listed in `tools/body/README.md` and in Account. The credit must stay |
@@ -110,9 +111,11 @@ There is no AI in any of these steps. The weather service receives only coordina
 - The quick preview lays pictures of clothes over your pose. It does not show size or drape, and your own clothes stay visible where new ones do not cover them.
 - Shoes and accessories are placed but do not bend or turn with the body.
 - The realistic try-on was tested only against a local stand-in, never against the paid service. Its request fields were compared with the FASHN documentation on 24 December 2026. That page marks the model as a preview and now recommends a newer service, the Agent API, for new projects.
-- In the 3D studio the cut comes from the type of garment and the colour from the piece. It does not copy the exact garment, its print or its size. A photo is not turned into a 3D model.
+- In the 3D studio, the fitting room and the outfit builder the cut comes from the type of garment and the colour from the piece. It does not copy the exact garment, its print or its size. A photo is not turned into a 3D model.
 - "You" in the studio keeps your photo and replaces the clothes in it. It shows the front only and works best with a straight, full-body photo and arms slightly away from the body.
-- Itineraries are read with fixed rules from PDF, Word, calendar, web page and text files. Scans and pictures cannot be read. Check the result before planning.
+- The first cutout downloads an 88 MB tool (plus 29 MB on computers with a graphics card), which the browser then keeps. It takes about 2 seconds a picture with a graphics card and 13 without on the test computer. Phones without graphics support use the smaller, less exact tool.
+- A cutout can keep something that touches the garment, such as the arm of a chair. "Clean up edges" removes it with one press. Clothes hidden behind hands or hair keep a gap.
+- Itineraries are read with fixed rules from PDF, Word, calendar, web page and text files. Scans and pictures cannot be read, but their text can be copied and pasted. Check the result before planning.
 - Trends are counted from fashion headlines of the last weeks. They are not sales figures, and they are empty when the magazines cannot be reached.
 - Weights and volumes are typical values until you enter your own. A bag that fits on paper may not close in real life.
 - Garment type suggestions come from a small general model and are often wrong for unusual pieces. Check them before saving.
@@ -120,5 +123,5 @@ There is no AI in any of these steps. The weather service receives only coordina
 - On long trips each solving step stops after 7 seconds and shows the best plan it found. A trip with conflicts can need up to four steps. The page says so.
 - The warning about unsaved work appears for links, reload and closing the tab. The browser's Back button inside the site is not covered.
 - Pages may not be framed and may not load plugins, but there is no full content security policy for scripts yet. The 3D and cutout code would need changes first.
-- Pieces without a picture are used by advice, trips and the builder. The fitting room and the 3D room leave them out and say so.
+- Pieces without a picture are used by advice, trips and the builder. The 3D body wears them too. Only the garment photos view and the flat lay leave the picture out, and they say so.
 - The rules cover common weather and activities. They are not safety advice for mountains or extreme cold.

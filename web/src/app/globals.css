@@ -70,21 +70,23 @@ html.dragging,html.dragging * { cursor:grabbing!important; user-select:none; }
 
 /* 3D studio: the figure fills the screen and the clothes sit in a panel beside it. */
 .room3d{position:relative;display:grid;padding:0;place-items:stretch;place-content:stretch;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - 72px);min-height:560px;background:var(--back)}
-.room3d .st-stage{position:relative;height:100%;overflow:hidden;touch-action:none;cursor:grab;min-height:0}
-.room3d .st-stage:active{cursor:grabbing}
+:is(.room3d,.st-box) .st-stage{position:relative;height:100%;overflow:hidden;touch-action:none;cursor:grab;min-height:0}
+:is(.room3d,.st-box) .st-stage:active{cursor:grabbing}
 .room3d .st-bar{position:absolute;left:clamp(16px,3vw,44px);top:20px;display:grid;gap:12px;justify-items:start;max-width:calc(100% - 440px)}
 .room3d .st-bar h1,.room3d .st-bar a{color:#fff;mix-blend-mode:difference}
-.room3d .st-tools{position:absolute;left:clamp(16px,3vw,44px);bottom:22px;display:flex;flex-wrap:wrap;gap:6px}
-.room3d .st-tools button{min-width:44px;height:44px;padding:0 13px;background:var(--panel);color:var(--ink);border-radius:999px;font-size:15px}
-.room3d .st-tools button:disabled{opacity:.45}
+:is(.room3d,.st-box) .st-tools{position:absolute;left:clamp(16px,3vw,44px);bottom:22px;display:flex;flex-wrap:wrap;gap:6px}
+:is(.room3d,.st-box) .st-tools button{min-width:44px;height:44px;padding:0 13px;background:var(--panel);color:var(--ink);border-radius:999px;font-size:15px}
+:is(.room3d,.st-box) .st-tools button:disabled{opacity:.45}
 .room3d .st-side{background:var(--panel);color:var(--ink);padding:22px;display:flex;flex-direction:column;gap:15px;overflow-y:auto;overscroll-behavior:contain}
 .room3d .st-rack{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
 .room3d .st-rack button{width:100%;text-align:left}
 .room3d .st-rack button[aria-pressed=true] .garment,.room3d .st-rack button[aria-pressed=true]>:first-child{outline:2.5px solid var(--ink);outline-offset:-2px}
 .room3d .st-rack button:disabled{opacity:.5}
-.room3d .st-now li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+:is(.room3d,.st-box) .st-now li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
 .room3d .st-dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--panel);outline:1px solid var(--line)}
 .room3d .st-dot[aria-pressed=true]{outline:2.5px solid var(--ink)}
 .room3d summary{cursor:pointer;padding:6px 0}
 .pill{display:inline-block;background:var(--ink);color:var(--bg);padding:9px 17px;border-radius:999px}
 @media(max-width:900px){.room3d{display:block;height:auto}.room3d .st-stage{height:62dvh;min-height:380px}.room3d .st-bar{max-width:none;top:12px;gap:8px}.room3d .st-tools{top:12px;bottom:auto;left:auto;right:12px;flex-direction:column;align-items:flex-end}.room3d .st-rack{display:flex;overflow-x:auto;gap:12px;padding-bottom:6px}.room3d .st-rack li{flex:0 0 132px}}
+/* The same stage as part of the fitting room and the outfit builder. */
+.st-box{position:relative;height:min(76dvh,860px);min-height:420px;border-radius:var(--r);overflow:hidden;background:#e4e2dc;color:#1c1b1a} .st-box .st-tools{left:14px;bottom:14px} @media(max-width:900px){.st-box{height:62dvh;min-height:380px} .st-box .st-tools{top:12px;bottom:auto;left:auto;right:12px;flex-direction:column;align-items:flex-end}}

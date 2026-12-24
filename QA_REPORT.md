@@ -1,5 +1,65 @@
 # Test report
 
+## 3D body in the fitting room and outfit builder, 24 December 2026
+
+The user reported that clothes fitted badly on both pages. Both used flat pictures: the fitting room stretched garment photos over the figure and the builder laid them on a board. Both now dress the same 3D body as the studio, a man unless the woman is chosen. The picture views remain as a second choice.
+
+### Defects fixed
+
+| Defect | Cause | Fix |
+| --- | --- | --- |
+| Clothes beside the body, sleeves off the arms | Flat pictures over a figure | Garment shapes worn by the 3D body |
+| Puffy shoulders on tops | Lowering the arms pushed the shoulder joint up and out | The joint moves in and down |
+| Shirt showing at the sides and back under a knit or blazer | Covered layers were only partly pressed to the body | Pressed fully, and tucked in at the waist |
+| Hoodie with a hood like wings and torn-looking creases | The library shape | Hood laid on the back, creases evened out |
+| Sneaker tongue through trouser hems | Shoe taller than the hem | Shoe cut off above the hem |
+| Hair covered the face or looked like a helmet | Unsuitable hairstyles from the library | Short hair for the man, a ponytail for the woman |
+| Cargo trousers looked striped | Heavy creases painted in the garment's own picture | Painted shading reduced, folds made in 3D |
+| Parts of the room stayed around a person or garment | The small cutout tool works at 320 pixels | ISNet at 1024 pixels, plus clean-up of scraps and pinholes |
+| A photo of worn clothes kept the whole person | The tool cannot tell clothes from the person | The top or bottom is separated with the body map |
+| A tan coat was taken for skin and cut in half (found while building) | Colour close to skin | It happens by itself only when a face is seen, with a choice to undo it |
+| "Garment photos" opened blank until something changed | The picture was drawn before its view was open | Drawn again when the view opens |
+| A long name pushed the builder off a phone screen | No line break in the list | Names wrap |
+| A Goa itinerary was planned for Delhi | The way home counted as a stop, and the map answers "Goa" with Genoa | The way home is ignored, and older or regional names are translated |
+| "Cochin" became a town in Canada; Alleppey and Kovalam were lost | Same causes, and only the first stage of a day was read | All stages are read, and towns in the shared country win |
+| Itinerary upload was hard to find | Only shown inside "Plan a trip" | Button on the Trips page |
+
+### Cutout comparison
+
+Seven garments with known edges were laid over a photo of a cluttered room. The score is the overlap with the true shape, where 1 is perfect, before any clean-up.
+
+| Garment | U²-Net small (before) | ISNet (now) |
+| --- | --- | --- |
+| T-shirt | 0.991 | 0.996 |
+| Knit, touching a sofa arm | 0.753 | 0.697 |
+| Coat | 0.982 | 0.993 |
+| Sneakers | 0.145 | 0.852 |
+| Jeans | 0.987 | 0.992 |
+| Shirt | 0.987 | 0.991 |
+| Hoodie | 0.988 | 0.948 |
+| Mean | 0.833 | 0.924 |
+
+BiRefNet lite was also tried. It ran out of memory on the processor and failed on the graphics card, so it was not used.
+
+### Tests
+
+| Check | Result |
+| --- | --- |
+| Types and lint | Clean |
+| Unit tests | 121 of 121 passed |
+| Browser tests in Edge | 74 of 74 passed on the final code, including the ones that need a photo of a person |
+| Page width at 390 and 1440 | No overflow on the pages that changed |
+
+Earlier runs of this round found four failures: the long name, the blank garment view (two tests) and a shirt without a suggested name that blocked "Save all". All four were real faults and are fixed.
+
+### Limits
+
+- The hoodie is smooth, without ribbing. Garments are still 3D models, not photos.
+- Anything that touches a garment can stay in the cutout and then needs one press to remove. No real photos of the owner's clothes were available to test.
+- Clothes take the cut of their type and the colour of the piece. Prints, logos and size are not copied.
+- Only one piece of each kind fits on the body. Extra pieces stay in the flat lay.
+- Not tested on real phones, Safari or Firefox.
+
 ## 3D studio, itinerary upload, trends and new look, 24 December 2026
 
 The 3D closet room was replaced by a studio with a realistic person and a side panel. Later sections describe the app before this change where they mention the 3D closet, the mannequin or five looks.

@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   async headers() {
-    return [{ source: "/body/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
+    return [{ source: "/models/isnet-1.onnx", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, { source: "/body/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },

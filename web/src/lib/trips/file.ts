@@ -5,7 +5,7 @@ export class UnreadableFile extends Error {}
 export async function fileText(name: string, data: Uint8Array): Promise<string> {
   const head = latin(data.subarray(0, 1024)); let t: string;
   if (head.includes("%PDF-")) t = await pdfText(data); else if (head.startsWith("PK")) t = await docxText(data); else if (/^\xd0\xcf\x11\xe0/.test(head)) throw new UnreadableFile("This is an old Word file. Save it as DOCX or PDF, or paste the text.");
-  else if (/^(\x89PNG|\xff\xd8|RIFF|GIF8)/.test(head) || /\.(jpe?g|png|webp|heic|gif)$/i.test(name)) throw new UnreadableFile("This is a picture, so there is no text to read. Paste the text of your itinerary instead.");
+  else if (/^(\x89PNG|\xff\xd8|RIFF|GIF8)/.test(head) || /\.(jpe?g|png|webp|heic|gif)$/i.test(name)) throw new UnreadableFile("This is a picture, so there is no text to read. On most phones you can press and hold the words in the picture to copy them. Then use Paste the text.");
   else { t = new TextDecoder(data[0] === 0xff && data[1] === 0xfe ? "utf-16le" : "utf-8").decode(data); if (/<html|<body|<table/i.test(t)) t = markup(t); }
   if (t.replace(/\s/g, "").length < 12) throw new UnreadableFile("No text was found in this file. It may be a scan. Paste the text of your itinerary instead."); return t.slice(0, 200000);
 }
