@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { mutate as globalMutate } from "swr";
-import { api, nice, useApi } from "@/lib/client";
+import { api, nice, useApi, planTrip } from "@/lib/client";
 import { inOrder, partAt } from "@/lib/trips/itinerary";
 import { STYLES, type Item } from "@/lib/items";
 import { RULES, type Mode } from "@/lib/style/rules";
@@ -32,7 +32,7 @@ function Form({ id, items, first, from }: { id?: string; items: Item[]; first: T
   const move = (to: string) => { const by = to ? Math.round((Date.parse(to) - Date.parse(v.stops[0].from)) / 864e5) : 0; if (!by) return; set({ stops: v.stops.map(s => ({ ...s, from: shift(s.from, by), to: shift(s.to, by) })), occasions: v.occasions.map(o => ({ ...o, date: shift(o.date, by) })), manual: {} }); };
   const put = (o: Occasion) => { set({ occasions: inOrder([...v.occasions.filter(x => x.id !== o.id), o]) }); setEdit(null); };
   const addPlace = (place: Place) => { const last = v.stops.at(-1), f = last?.to ?? from; sync([...v.stops, { place, from: f, to: shift(f, last ? 2 : 3) }]); if (!v.name) set({ name: place.name }); };
-  const submit = async (e: React.FormEvent) => { e.preventDefault(); if (!v.stops.length) return setErr("Add at least one destination."); setBusy(true); setErr(""); try { const tid = id ? (await api(`trips/${id}`, "PUT", v), id) : (await api<{ id: string }>("trips", "POST", v)).id; await api(`trips/${tid}/plan`, "POST", {}); await globalMutate(`trips/${tid}`, undefined); globalMutate("trips"); router.push(`/trips/${tid}`); } catch (x) { setErr((x as Error).message); setBusy(false); } };
+  const submit = async (e: React.FormEvent) => { e.preventDefault(); if (!v.stops.length) return setErr("Add at least one destination."); setBusy(true); setErr(""); try { const tid = id ? (await api(`trips/${id}`, "PUT", v), id) : (await api<{ id: string }>("trips", "POST", v)).id; await planTrip(tid); await globalMutate(`trips/${tid}`, undefined); globalMutate("trips"); router.push(`/trips/${tid}`); } catch (x) { setErr((x as Error).message); setBusy(false); } };
   const names = (k: "mustCarry" | "exclude") => v[k].map(i => items.find(x => x.id === i)?.name).filter(Boolean).join(", ");
   return <><form className="page grid gap-6" onSubmit={submit}><div className="head !mb-0"><h1>{id ? "Edit trip" : "Plan a trip"}</h1><Link className="lnk" href={id ? `/trips/${id}` : "/trips"}>Cancel</Link></div>
     <section className="panel grid gap-5"><h2>Where and when</h2><label className="field max-w-[420px]">Trip name<input required maxLength={80} value={v.name} onChange={e => set({ name: e.target.value })} /></label>

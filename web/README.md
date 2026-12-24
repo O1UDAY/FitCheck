@@ -80,7 +80,7 @@ The browser tests also run over a database connection with pictures in the datab
 4. Outfits are made from clean clothes you own and scored for weather, colour, style, dress code and pattern.
 5. A solver picks one outfit per activity for the whole trip together, within the weight, space and wear limits.
 
-There is no AI in any of these steps. The weather service receives only coordinates and dates.
+There is no AI in any of these steps. The weather service receives only coordinates and dates. When the server cannot load a forecast, for example because a hosted site shares its address with many others, the visitor's browser fetches it, and the service then sees that visitor's IP address.
 
 ## Running costs
 

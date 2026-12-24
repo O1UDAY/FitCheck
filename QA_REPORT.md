@@ -44,6 +44,13 @@ Checked: the source code (`calendar.tsx` and `activity.tsx` were read in full on
 | A-22 | P3 | Trips | The trip form can ask about unsaved work when nothing was typed |
 | A-23 | P3 | Tests | Two of the new tests could pass without proving the fix (A-04 and A-09) |
 
+### Iteration 4: found on the live Render site, 24 December 2026
+
+| ID | Severity | Module | Found |
+| --- | --- | --- | --- |
+| A-24 | P2 | Trips | On Render, no trip gets a real forecast. Past-year averages are used and labelled |
+| A-25 | P3 | Fitting room, 3D closet, Lookbooks | The studio mannequin is only a head on a pole |
+
 ### Defect records
 
 #### A-01, Trips, P1
@@ -276,6 +283,26 @@ Checked: the source code (`calendar.tsx` and `activity.tsx` were read in full on
 - Root cause: Too lenient checks.
 - Fix: Both now require the exact result.
 - Retest: Passed
+
+#### A-24, Trips, P2
+
+- Description: Trips planned on the live site used past-year averages for days inside the forecast range.
+- Reproduce: On Render, plan a trip that starts in three days, or press "Check weather again".
+- Expected: Days inside the forecast range use the forecast.
+- Actual: "The forecast could not be loaded", twice in a row. A near-identical request from another computer worked at the same time.
+- Root cause: The weather service refused or did not answer the server. The app threw the reason away. The exact reason was not recorded, so it is not confirmed yet.
+- Fix: The server now logs the reason. When it cannot load a forecast, the visitor's browser fetches it and sends it with the plan request. It is checked, used for that trip only and never put in the shared cache. A failed forecast is tried again after 10 minutes instead of 3 hours.
+- Retest: Passed on this computer with a service that refuses one town: `trips.spec.ts`, both "refused" tests. The live check is still open
+
+#### A-25, Fitting room, 3D closet, Lookbooks, P3
+
+- Description: With no clothes on, the mannequin looked like a balloon on a stick.
+- Reproduce: Open the fitting room without a photo.
+- Expected: A shop mannequin with a body.
+- Actual: A head and a pole.
+- Root cause: One curve in `tools/garments/pieces.js` lacked numbers, so the browser dropped the rest of the outline without an error.
+- Fix: Outline repaired and the four pictures of the form drawn again.
+- Retest: Drawn again and inspected. The outline is complete
 
 ### Required journeys
 

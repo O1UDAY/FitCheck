@@ -11,7 +11,7 @@ import { HttpError, notFound } from "./http";
 import { listItems, ownItems } from "./items";
 import { listOutfits } from "./outfits";
 import { solve } from "./solver";
-import { loadWeather } from "./weather";
+import { browserForecasts, loadWeather, NOT_LOADED } from "./weather";
 
 const date = z.iso.date(), place = z.object({ name: z.string().min(1).max(100), region: z.string().max(100), country: z.string().max(100), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), elevation: z.number().nullable(), timezone: z.string().max(60) }), clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional();
 const occasion = z.object({
@@ -48,15 +48,17 @@ export async function withoutDeleted(u: string, t: TripInput, before: TripInput)
   return { ...t, mustCarry: keep(t.mustCarry), exclude: keep(t.exclude) };
 }
 
-export const planAction = z.object({ refresh: z.boolean(), /** Plans the whole trip again instead of only what changed. */ fresh: z.boolean(), regenerate: z.string().max(40), swap: z.object({ occasion: z.string().max(40), ids: z.array(z.uuid()).min(1).max(12) }), lock: z.object({ occasion: z.string().max(40), locked: z.boolean() }), avoid: z.array(z.string().max(800)).max(30) }).partial();
+export const planAction = z.object({ refresh: z.boolean(), /** Plans the whole trip again instead of only what changed. */ fresh: z.boolean(), regenerate: z.string().max(40), swap: z.object({ occasion: z.string().max(40), ids: z.array(z.uuid()).min(1).max(12) }), lock: z.object({ occasion: z.string().max(40), locked: z.boolean() }), avoid: z.array(z.string().max(800)).max(30), /** The page can fetch a forecast itself when this server cannot. */ canFetch: z.boolean(), forecasts: browserForecasts }).partial();
 export async function planTrip(u: string, id: string, a: z.infer<typeof planAction>, again = 0): Promise<void> {
   const { input, plan: previous } = await getTrip(u, id), known = new Set(input.occasions.map(o => o.id));
   for (const o of [a.regenerate, a.swap?.occasion, a.lock?.occasion]) if (o && !known.has(o)) throw notFound("That activity");
   if (a.swap) await ownItems(u, a.swap.ids);
   if (a.lock) { await q("update trip_outfits set locked=$4 where user_id=$1 and trip_id=$2 and occasion=$3", [u, id, a.lock.occasion, a.lock.locked]); const t = await getTrip(u, id); if (t.plan) { t.plan.chosen = t.plan.chosen.map(c => (c.occasion === a.lock!.occasion ? { ...c, locked: a.lock!.locked } : c)); await q("update trips set plan=$3 where user_id=$1 and id=$2", [u, id, JSON.stringify(t.plan)]); } return; }
 
-  const rows = await weatherRows(u, id), want = spots(input), had = new Set(rows.map(r => `${r.data.date}|${r.data.place ?? "?"}`)), stale = !rows.length || Date.now() - +new Date(rows[0].fetched_at) > 3 * 36e5;
-  const weather = a.refresh || stale || [...want.keys()].some(k => !had.has(k)) ? await loadWeather(input) : rows.map(r => r.data).filter(w => want.has(`${w.date}|${w.place}`));
+  const rows = await weatherRows(u, id), want = spots(input), had = new Set(rows.map(r => `${r.data.date}|${r.data.place ?? "?"}`)), stale = !rows.length || Date.now() - +new Date(rows[0].fetched_at) > (rows.some(r => r.data.note.includes(NOT_LOADED)) ? 6e5 : 3 * 36e5);
+  const { weather, ask } = a.forecasts || a.refresh || stale || [...want.keys()].some(k => !had.has(k)) ? await loadWeather(input, a.forecasts) : { weather: rows.map(r => r.data).filter(w => want.has(`${w.date}|${w.place}`)), ask: [] };
+  // Asked before the slow planning, so the page fetches the forecast and the plan is made once.
+  if (ask.length && a.canFetch && !a.forecasts) throw new HttpError(424, "The forecast could not be loaded here.", { ask });
   const saved = await q<{ occasion: string; item_ids: string[]; locked: boolean }>("select occasion,item_ids,locked from trip_outfits where user_id=$1 and trip_id=$2", [u, id]);
   const locked = new Map(saved.filter(s => s.locked && known.has(s.occasion)).map(s => [s.occasion, s.item_ids]));
   if (a.swap) locked.set(a.swap.occasion, a.swap.ids);

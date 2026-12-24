@@ -1,6 +1,6 @@
 "use client";
 import useSWR from "swr";
-export class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
+export class ApiError extends Error { constructor(message: string, public status: number, public data: Record<string, unknown> = {}) { super(message); } }
 export async function api<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
   const form = body instanceof FormData;
   let r: Response;
@@ -8,8 +8,20 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
   catch { throw new ApiError("No connection. Check the network and try again. Nothing was lost.", 0); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !path.startsWith("auth/")) location.href = "/login";
-  if (!r.ok) throw new ApiError(j.error || "That did not work. Try again.", r.status);
+  if (!r.ok) throw new ApiError(j.error || "That did not work. Try again.", r.status, j);
   return j as T;
+}
+/** Plans a trip. When the server cannot load a forecast, this browser fetches it from the weather service and sends it along. */
+export async function planTrip<T = unknown>(id: string, body: object = {}): Promise<T> {
+  const post = (extra: object) => api<T>(`trips/${id}/plan`, "POST", { ...body, ...extra });
+  try { return await post({ canFetch: true }); }
+  catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 424) throw e;
+    const got = await Promise.all((e.data.ask as { key: string; url: string }[]).map(async a => {
+      try { const r = await fetch(a.url, { signal: AbortSignal.timeout(12_000), credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) return [a.key, null]; const { elevation, daily, hourly } = await r.json(); return [a.key, daily && hourly ? { elevation, daily, hourly } : null]; } catch { return [a.key, null]; }
+    }));
+    return post({ forecasts: Object.fromEntries(got) });
+  }
 }
 export const useApi = <T,>(path: string | null) => useSWR<T, ApiError>(path, (p: string) => api<T>(p), { revalidateOnFocus: false });
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture could not be loaded.")); i.src = src; });
