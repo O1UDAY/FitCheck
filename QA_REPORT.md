@@ -15,6 +15,7 @@ The 3D closet room was replaced by a studio with a realistic person and a side p
 | S-05 | P3 | The jeans waistband stood out beside a T-shirt | The waistband is pressed in when a top covers it |
 | S-06 | P2 | "Manali" was read as a town in Tamil Nadu | Regions named in the itinerary, height for snow and hiking, and a shared country decide between towns |
 | S-07 | P2 | Text on trend pictures had a contrast of 3.3 to 1 in the Walk-in look | It uses the text colour made for tiles |
+| S-09 | P3 | Found on the live site: with a year in the date line, activities were named "26: Fly to Jaipur" | The whole date is removed. A unit test covers four ways of writing it |
 | S-08 | P3 | New accounts opened in the old look | Migration 005 changes the default |
 
 ### Tests
@@ -22,7 +23,7 @@ The 3D closet room was replaced by a studio with a realistic person and a side p
 | Check | Result |
 | --- | --- |
 | Production build, lint, TypeScript | Passed |
-| Unit tests | 112 of 112, 22 of them new |
+| Unit tests | 113 of 113, 23 of them new |
 | Browser tests | All 70 passed on the final code, none skipped, in two runs. The two-city weather test failed once because the weather service answered "overloaded" (503), then passed three times in a row |
 | First full browser run | 57 passed, 10 failed, 3 skipped. One failure was S-07. Three were sign-ups that timed out in the first seconds after the server started on a busy computer, and passed when run again. Six tests still described the old room or picked the wrong field |
 | Itinerary from a real PDF | Dates 12 to 16 January, winter, Jaipur and Manali (Himachal Pradesh) and 9 activities were read, and the plan was made |
@@ -325,9 +326,9 @@ Checked: the source code (`calendar.tsx` and `activity.tsx` were read in full on
 - Reproduce: On Render, plan a trip that starts in three days, or press "Check weather again".
 - Expected: Days inside the forecast range use the forecast.
 - Actual: "The forecast could not be loaded", twice in a row. A near-identical request from another computer worked at the same time.
-- Root cause: The weather service refused or did not answer the server. The app threw the reason away. The exact reason was not recorded, so it is not confirmed yet.
+- Root cause: The weather service refused or did not answer the server. Confirmed in the Render log on 24 December 2026: error 429, "Daily API request limit exceeded". The free host shares its address with other sites.
 - Fix: The server now logs the reason. When it cannot load a forecast, the visitor's browser fetches it and sends it with the plan request. It is checked, used for that trip only and never put in the shared cache. A failed forecast is tried again after 10 minutes instead of 3 hours.
-- Retest: Passed on this computer with a service that refuses one town: `trips.spec.ts`, both "refused" tests. The live check is still open
+- Retest: Passed on this computer with a service that refuses one town: `trips.spec.ts`, both "refused" tests. Passed on the live site: all days of a trip three days ahead used the forecast while the server was being refused
 
 #### A-25, Fitting room, 3D closet, Lookbooks, P3
 
