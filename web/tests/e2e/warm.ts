@@ -1,0 +1,2 @@
+/** The first request creates the test database, which can take longer than a test may wait. */
+export default async function warm() { const r = await fetch("http://localhost:3100/api/auth/login", { method: "POST", headers: { Origin: "http://localhost:3100", "Content-Type": "application/json" }, body: JSON.stringify({ email: "nobody@example.test", password: "nothing" }) }); if (r.status !== 401) throw new Error(`The test site answered ${r.status}.`); }

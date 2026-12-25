@@ -1,0 +1,10 @@
+import { expect, test } from "vitest";
+import { insights, lookFor } from "@/lib/own";
+import { item } from "./kit";
+const tee = item({ id: "a", name: "Black tee", category: "tops", subcategory: "T-shirt", colour: "#202022" }), blue = item({ id: "b", name: "Blue tee", category: "tops", subcategory: "T-shirt", colour: "#3a5fa8" }), polo = item({ id: "c", name: "Black polo", category: "tops", subcategory: "Polo shirt", colour: "#232325" });
+const find = (o: object) => lookFor([blue, polo, tee], { category: "tops", subcategory: "T-shirt", colour: null, ...o }).map(m => [m.item.id, m.level]);
+test("the same type and colour comes first, other near matches follow", () => { const r = find({ colour: "#26262a" }); expect(r[0]).toEqual(["a", "same"]); expect(r).toContainEqual(["c", "close"]); });
+test("a colour nobody owns is not called a match", () => expect(find({ colour: "#e8c020" }).filter(r => r[1] === "same")).toEqual([]));
+test("a different pattern is only close", () => expect(find({ colour: "#26262a", pattern: "stripe" })[0]).toEqual(["a", "close"]));
+test("without a colour every tee matches", () => expect(find({}).filter(r => r[1] === "same").map(r => r[0]).sort()).toEqual(["a", "b"]));
+test("insights count what is away, unworn and missing", () => { const n = insights([{ ...tee, laundry: "away", price: 20, wear_count: 4 }, { ...blue, created_at: "2020-01-01" }]); expect(n.away.map(i => i.id)).toEqual(["a"]); expect(n.idle.map(i => i.id)).toContain("b"); expect(n.per[0].each).toBe(5); expect(n.days.every(d => !d.ok && d.missing.length > 0)).toBe(true); });

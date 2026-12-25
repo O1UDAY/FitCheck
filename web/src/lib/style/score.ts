@@ -10,6 +10,7 @@ export type Candidate = { ids: string[]; key: string; score: number; parts: Reco
 export type Gap = { rule: string; label: string; why: string; missing: string };
 type T = { item: Item } & ReturnType<typeof traits>;
 
+const IS: Record<Item["laundry"], string> = { clean: "clean", dirty: "dirty", washing: "in the wash", away: "not with you" };
 const CORE: Slot[] = ["base", "shirt", "mid", "outer", "bottom", "shoes"];
 const fits = (t: T, m: Match) => t.slot === m.slot && (m.waterproof === undefined || t.waterproof === m.waterproof) && (m.windproof === undefined || t.windproof === m.windproof) && (m.minWarmth === undefined || t.warmth >= m.minWarmth) && (!m.activity || t.item.activities.includes(m.activity)) && (!m.types || m.types.includes(t.item.subcategory));
 function meets(r: Rule, set: T[]) {
@@ -46,7 +47,7 @@ export function signature(need: Need) {
 /** Recommended or essential rules that no clean piece in the wardrobe can meet, with a note when a dirty one could. */
 export function wants(items: Item[], need: Need) {
   const f = frame(need), all = items.filter(i => i.category !== "basics" && !need.exclude?.includes(i.id)).map(item => ({ item, ...traits(item) }));
-  return f.rules.filter(r => r.require.any).flatMap(r => { const can = all.filter(t => r.require.any!.some(m => fits(t, m))); if (can.some(t => t.item.laundry === "clean")) return []; return [{ rule: r.id, label: r.label, missing: r.missing, essential: r.priority === "essential", note: can[0] ? `Your ${label(can[0].item.name)} would do, but it is marked as ${can[0].item.laundry}.` : "" }]; });
+  return f.rules.filter(r => r.require.any).flatMap(r => { const can = all.filter(t => r.require.any!.some(m => fits(t, m))); if (can.some(t => t.item.laundry === "clean")) return []; return [{ rule: r.id, label: r.label, missing: r.missing, essential: r.priority === "essential", note: can[0] ? `Your ${label(can[0].item.name)} would do, but it is marked as ${IS[can[0].item.laundry]}.` : "" }]; });
 }
 /** True when a piece is there because an essential rule needs it. */
 export const isEssential = (item: Item, need: Need) => { const t = { item, ...traits(item) }; return CORE.includes(t.slot) || frame(need).rules.some(r => r.priority === "essential" && r.require.any?.some(m => fits(t, m))); };
@@ -142,5 +143,5 @@ function diverse(list: Candidate[], limit: number, items: Item[]) {
 /** Scores one fixed set of pieces, for outfits that were chosen, locked or kept from an earlier plan. */
 export function judge(items: Item[], ids: string[], need: Need, chosen = true): Candidate {
   const set = ids.map(id => items.find(i => i.id === id)).filter(Boolean).map(i => ({ item: i!, ...traits(i!) })), c = rate(set, frame(need), need);
-  return { ...c, ids, reasons: chosen ? ["You chose this outfit.", ...c.reasons] : c.reasons, warnings: [...c.warnings, ...set.filter(t => t.item.laundry !== "clean").map(t => `${t.item.name} is marked as ${t.item.laundry}.`)] };
+  return { ...c, ids, reasons: chosen ? ["You chose this outfit.", ...c.reasons] : c.reasons, warnings: [...c.warnings, ...set.filter(t => t.item.laundry !== "clean").map(t => `${t.item.name} is marked as ${IS[t.item.laundry]}.`)] };
 }

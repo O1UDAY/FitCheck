@@ -41,7 +41,7 @@ export function topMap(S: Skel, D: Skel): (p: P) => { p: P; arm: number } {
   const arms = { l: arm("l"), r: arm("r") };
   return p => {
     const [q, u, v] = body(p), side = u < 0 ? arms.l : arms.r; if (!side) return { p: q, arm: 0 };
-    const [m, dist] = side(p), out = Math.max(0, Math.abs(u) - 1) * s.half(v), w = out <= 0 ? 0 : step(0.3, 0.72, out / (out + dist + 1e-6)); return { p: mix(q, m, w), arm: w };
+    const [m, dist] = side(p), out = Math.max(0, Math.abs(u) - 1) * s.half(v), w = out <= 0 ? 0 : step(0.3, 0.72, out / (out + dist + s.half(0) * 0.16 * (1 - step(0, 0.4, v)) + 1e-6)) /* widened at the shoulder, where the joint would otherwise tear */; return { p: mix(q, m, w), arm: w };
   };
 }
 export function bottomMap(S: Skel, D: Skel): (p: P) => { p: P; arm: number } {
@@ -69,14 +69,23 @@ export function manual(L: Layer, c: P, box: { x: number; y: number; w: number; h
 }
 export const NEEDS: Record<string, string[]> = { top: ["lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist", "lHip", "rHip"], bottom: ["lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle"] };
 export const kindOf = (i: Item) => { const s = slotOf(i); return ["base", "shirt", "mid", "outer"].includes(s) ? "top" : s === "bottom" ? "bottom" : "rigid"; };
-/** First guess for a photographed garment, read from its outline. `row(y)` gives the filled left and right edge at a height, both as fractions. */
-export function guessAnchors(kind: "top" | "bottom", short: boolean, row: (y: number) => [number, number] | null): Anchors {
+/** First guess for a photographed garment, read from its outline. `row(y)` gives the filled left and right edge at a height, both as fractions. `core` gives only the filled stretch around a point, `top` the upper edge of a column, and `tall` is height over width. */
+export function guessAnchors(kind: "top" | "bottom", short: boolean, row: (y: number) => [number, number] | null, more: { core?: (y: number, x: number) => [number, number] | null; top?: (x: number) => number; tall?: number } = {}): Anchors {
+  const { core, top, tall = 1 } = more;
   const e = (y: number): [number, number] => row(y) ?? [0.1, 0.9];
   if (kind === "bottom") { const [a, b] = e(0.05), [c, d] = e(0.93), m = (a + b) / 2, q = (b - a) / 2; return { lHip: [m - q * 0.88, 0.05], rHip: [m + q * 0.88, 0.05], lKnee: [(a + c) / 2 + (d - c) * 0.17, short ? 1.05 : 0.49], rKnee: [(b + d) / 2 - (d - c) * 0.17, short ? 1.05 : 0.49], lAnkle: [c + (d - c) * 0.2, short ? 2 : 0.96], rAnkle: [d - (d - c) * 0.2, short ? 2 : 0.96] }; }
-  // The hem is the body without sleeves, so its width tells where the torso is.
-  const [h0, h1] = e(0.97), m = (h0 + h1) / 2, half = Math.min(0.42, Math.max(0.14, (h1 - h0) / 2)); let lx = 1, ly = 0.6, rx = 0, ry = 0.6;
-  for (let y = 0.12; y < 0.95; y += 0.02) { const r = row(y); if (!r) continue; if (r[0] <= lx) { lx = r[0]; ly = y; } if (r[1] >= rx) { rx = r[1]; ry = y; } }
-  const sleeves = m - lx > half * 1.12, sh = half * 0.98, lS: [number, number] = [m - sh, 0.12], rS: [number, number] = [m + sh, 0.12], reach = short ? 2.6 : 1;
-  const lW: [number, number] = sleeves ? [lS[0] + (lx + 0.04 - lS[0]) * reach, lS[1] + (ly - lS[1]) * reach] : [m - half * 1.5, 0.85], rW: [number, number] = sleeves ? [rS[0] + (rx - 0.04 - rS[0]) * reach, rS[1] + (ry - rS[1]) * reach] : [m + half * 1.5, 0.85];
-  return { lShoulder: lS, rShoulder: rS, lElbow: [(lS[0] + lW[0]) / 2, (lS[1] + lW[1]) / 2], rElbow: [(rS[0] + rW[0]) / 2, (rS[1] + rW[1]) / 2], lWrist: lW, rWrist: rW, lHip: [m - half * 0.84, 0.88], rHip: [m + half * 0.84, 0.88] };
+  // Sleeves often lie beside the body. The body is the filled stretch around the middle, read left and right of it so an open front does not split it.
+  const inner = core ?? e, [w0, w1] = e(0.5), c0 = (w0 + w1) / 2, body = (y: number): [number, number] | null => { const a = inner(y, c0 - 0.1), b = inner(y, c0 + 0.1); return a && b ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : null; };
+  // Rows where the sleeves still touch the body are too wide and say nothing. If they touch all the way down, only the last bit under the cuffs shows the body.
+  const free = (from: number, step: number, n: number) => Array.from({ length: n }, (_, i) => body(from + i * step)).filter((r): r is [number, number] => !!r && r[1] - r[0] > 0.2 && (short || r[1] - r[0] < 0.7)).sort((x, y) => x[1] - x[0] - (y[1] - y[0])), some = free(0.66, 0.02, 17), rows = some.length > 1 ? some : free(0.95, 0.004, 11), hem = rows[rows.length >> 1] ?? [c0 - 0.31, c0 + 0.31];
+  const m = (hem[0] + hem[1]) / 2, half = Math.min(0.42, Math.max(0.12, (hem[1] - hem[0]) / 2)), [s0, s1] = e(0.17), sh = Math.max(0.1, Math.min(half * 0.92, ((s1 - s0) / 2) * 0.92)), lS: [number, number] = [m - sh, top ? Math.min(0.24, top(m - sh) + 0.035) : 0.12], rS: [number, number] = [m + sh, top ? Math.min(0.24, top(m + sh) + 0.035) : 0.12], reach = short ? 2.6 : 1;
+  // The end of a sleeve is the outline point farthest from the shoulder, beside the body.
+  const sleeve = (k: 0 | 1, S: [number, number]): [[number, number], [number, number]] => {
+    const o = k ? 1 : -1; let best = 0, W: [number, number] = [m + o * half * 1.5, 0.85]; for (let y = 0.12; y < 0.99; y += 0.01) { const r = row(y); if (!r || (r[k] - m) * o < half * 1.06) continue; if (y > 0.6 && (r[k] - m) * o < half * 1.36) { const b = inner(y, m + o * half * 0.8); if (b && Math.abs(b[k] - r[k]) < 0.015) continue; /* a flared hem, not a cuff */ } const d = Math.hypot(r[k] - S[0], (y - S[1]) * tall); if (d > best) { best = d; W = [r[k], y]; } }
+    if (!best) return [[(S[0] + W[0]) / 2, (S[1] + W[1]) / 2], W]; const L = Math.hypot(W[0] - S[0], (W[1] - S[1]) * tall), thick = Math.min(0.09, half * 0.3), end: [number, number] = [W[0] - o * thick * 0.7, W[1] - (0.03 * L) / tall]; if (short) { const w: [number, number] = [S[0] + (end[0] - S[0]) * reach, S[1] + (end[1] - S[1]) * reach]; return [[(S[0] + w[0]) / 2, (S[1] + w[1]) / 2], w]; }
+    // Halfway down, the elbow is a sleeve's half width inside the outline, so bent sleeves are followed too.
+    const y = (S[1] + end[1]) / 2, r = row(y), x = (S[0] + end[0]) / 2, out = r ? r[k] - o * thick : x; return [[Math.abs(out - x) < 0.14 ? out : x, y], end];
+  };
+  const [lE, lW] = sleeve(0, lS), [rE, rW] = sleeve(1, rS);
+  return { lShoulder: lS, rShoulder: rS, lElbow: lE, rElbow: rE, lWrist: lW, rWrist: rW, lHip: [m - half * 0.88, 0.9], rHip: [m + half * 0.88, 0.9] };
 }

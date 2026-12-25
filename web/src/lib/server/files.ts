@@ -7,7 +7,7 @@ import { dataDir, one, q } from "./db";
 import { HttpError } from "./http";
 
 export type FileRow = { id: string; path: string; mime: string; width: number; height: number };
-const MAX = 15 * 1024 * 1024;
+const MAX = 15 * 1024 * 1024, SMALL = ".512.webp";
 /** For hosts whose disk is wiped at every restart: pictures are kept in the database instead. */
 const inDb = () => process.env.FILES_IN_DB === "1";
 const full = (p: string) => path.join(/* turbopackIgnore: true */ dataDir(), "files", p);
@@ -49,11 +49,19 @@ export async function readOwned(userId: string, id: string) {
   const d = await one<{ data: Uint8Array }>("select data from file_data where file_id=$1", [id]);
   return d && { ...f, data: Buffer.from(d.data) };
 }
+/** The small copy of a picture. It is made on first use and kept, because making it is slow on a small server. */
+export async function readSmall(userId: string, id: string) {
+  const f = await one<FileRow>("select id,path,mime,width,height from files where user_id=$1 and id=$2", [userId, id]); if (!f || !f.mime.startsWith("image/")) return null; const at = full(f.path) + SMALL;
+  const kept = inDb() ? (await one<{ small: Uint8Array | null }>("select small from file_data where file_id=$1", [id]))?.small : await readFile(at).catch(() => null); if (kept) return Buffer.from(kept);
+  const big = await readOwned(userId, id); if (!big) return null; const small = await sharp(big.data).resize(512, 512, { fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer();
+  // Losing the copy costs time only, so a failed save is not a failed picture.
+  await (inDb() ? q("update file_data set small=$2 where file_id=$1", [id, small]) : writeFile(at, small)).catch(() => {}); return small;
+}
 export async function dropFiles(userId: string, ids: (string | null | undefined)[]) {
   const list = ids.filter(Boolean);
   if (!list.length) return;
   const rows = await q<{ path: string }>("delete from files where user_id=$1 and id=any($2::uuid[]) returning path", [userId, list]);
-  await Promise.all(rows.map(r => rm(full(r.path), { force: true })));
+  await Promise.all(rows.flatMap(r => [rm(full(r.path), { force: true }), rm(full(r.path) + SMALL, { force: true })]));
 }
 /** For saves with several steps. If a later step fails, every picture passed through keep() is removed again. */
 export async function allOrNothing<T>(userId: string, fn: (keep: <F extends { id: string }>(f: Promise<F>) => Promise<F>) => Promise<T>): Promise<T> {

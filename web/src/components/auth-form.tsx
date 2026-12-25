@@ -19,7 +19,7 @@ export function AuthForm({ kind, token }: { kind: "login" | "signup" | "forgot" 
   };
   return <div className="max-w-[420px] w-full"><h1 className="mb-7">{K.title}</h1>
     {done ? <div className="grid gap-5 justify-items-start" role="status"><p>{done}</p><Link className="btn" href="/login">Go to log in</Link></div> :
-      <form onSubmit={submit} className="grid gap-5">{K.fields.map(f => <label key={f.name} className="field">{f.label}<input name={f.name} type={f.type} autoComplete={f.auto} required={f.name !== "name"} minLength={f.min} />{f.hint && <small>{f.hint}</small>}</label>)}
+      <form onSubmit={submit} className="grid gap-5">{K.fields.map(f => <label key={f.name} className="field">{f.label}<input suppressHydrationWarning name={f.name} type={f.type} autoComplete={f.auto} required={f.name !== "name"} minLength={f.min} />{f.hint && <small>{f.hint}</small>}</label>)}
         {err && <p className="err" role="alert">{err}</p>}<button className="btn mt-1" disabled={busy}>{busy ? "One moment" : K.go}</button></form>}
     <p className="mt-8 flex flex-wrap gap-x-6">{kind !== "login" && !done && <Link className="lnk" href="/login">Log in instead</Link>}{kind === "login" && <><Link className="lnk" href="/signup">Create an account</Link><Link className="lnk" href="/forgot">Forgot password</Link></>}</p></div>;
 }

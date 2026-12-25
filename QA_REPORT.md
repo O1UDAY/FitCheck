@@ -1,5 +1,85 @@
 # Test report
 
+## Own clothes only, real garment photos and the improvement list, 25 December 2026
+
+### What changed and how it was measured
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Clothing type guess, 1,155 photos kept out of training | 47% right | 82% right, and in the first two guesses 92% of the time |
+| Same guess on 12 real garment photos through the site | 4 right by type | 9 right, before a length rule for jeans was added |
+| Download of the cutout tool on first use | 88 MB | 44 MB, checked on the same 12 photos |
+| Tops and bottoms on the 3D body and on a photo | Drawn cloth in the right colour | The owner's own picture of the garment on the front |
+| Wardrobe page | Small tiles on beige | Shop layout: white tiles of one size, category pictures, filters at the side, brand, price and cost per wear |
+
+The recogniser was trained with the scripts in `tools/types`. Weak spots in the test: Hoodie 17%, Polo shirt 43%, Watch 50% (4 photos).
+
+### Faults found and fixed in this round
+
+| Fault | Cause | Fix |
+| --- | --- | --- |
+| Floor showed between a sleeve and the body in cutouts | The gap was filled in | Colours common around the garment and rare on it are removed |
+| Tile lines, hanger wire and stray objects stayed in cutouts | Thin parts and small far parts were kept | Thin threads are removed and small loose parts dropped |
+| Shoulders and cuffs landed in the wrong place | Sleeves beside the body were counted as body | A new finder separates them. The 3D side uses its own arm bones |
+| Skin and a pale rim showed around new sleeves on a photo | The old arm was drawn under the sleeve, and soft edges were blended wrongly | The covered part is not drawn, and the blending is right |
+| Trips could not get a forecast through the browser in the tests | The new script rules did not allow the test address | The configured address is allowed. The real one always was |
+| An error screen covered the login page in development | A temp-mail browser extension writes its own marks into the email box, and the page compared itself with the original | Fields the browser may change are no longer compared. Checked on login, sign-up and forgot password with an imitation of the extension |
+| Garments on the 3D body were paler than their photo | The studio lamps lit a photo that already has its own light | Brightness is corrected. Example: grey trousers 143 in the photo, 176 before, 148 now. A pink sweater is still slightly paler than its photo |
+| A sleeve crease looked like a tear on the chest | Sleeves that lie flat against the body were counted as body, and the crease was printed twice | The body is found from the hem below the cuffs, and the crease is softened. Patterned cloth is left alone |
+| Home was nearly empty until shoes were added | Only full outfits were drawn | It shows what is there and names what is missing |
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 128 of 128 pass |
+| Browser tests in Edge, production build | 82 of 82 pass, including the ones with a real photo of a person |
+| Types and lint | No errors |
+| Move to a second database (`npm run test:move`) | Passes. Two accounts, their pieces, pictures and outfits arrive identical, passwords still work, and deleted data does not return. Run between two local test databases, not yet against Neon |
+
+Real garment photos are from the Clothing Dataset (CC0), Unsplash and Amazon Berkeley Objects (CC BY 4.0). They and the photos of a person were used for testing on this computer only and are not in the project. Every test account made for this was deleted.
+
+### Not done or not tested
+
+- Itineraries as screenshots or scans. A text reader has to be installed first.
+- Photos stored outside the database, email alerts, and the paid try-on service. Each needs an account.
+- Real phones, Safari and Firefox.
+- A garment photo with several pieces in it keeps all of them. Use "Clean up edges" there.
+- The back of a garment is plain cloth in its colour, because only the front is photographed. Shoes and accessories in 3D take only the colour.
+
+## Speed, 24 December 2026
+
+The site felt slow. These are the causes that were measured, not guessed.
+
+| Cause | Before | After |
+| --- | --- | --- |
+| The 3D view was drawn again and again while nothing moved | 8,208 drawing commands in 3 seconds | 0 |
+| The first outfit picture on Style advice froze the page while the graphics card prepared. Home, Lookbooks and Trips draw their pictures the same way | 7.0 seconds | 0.6 seconds |
+| Changing a tab in the fitting room kept the 3D view drawing | Drawn all the time | 0 commands |
+| Putting a tee on your own photo froze the page | 0.89 seconds | 0.36 seconds |
+
+Measured on one laptop with a built-in graphics chip, on the development server. Each figure is a single run.
+
+Also changed, without a before and after measurement:
+
+- The small copy of a clothes picture was made again on every request. It is now made once and kept (`web/migrations/006_small_pictures.sql`). Lists of clothes use it instead of the full picture.
+- Every visible link fetched its page in advance, up to one per garment. A link now does that when someone reaches for it.
+- Garment pictures and picture tools were checked with the server on every visit. Browsers now keep them for a day.
+- The person is built again only when the clothes, the person or the photo change. With your own photo, swapping one top for another reuses the prepared photo.
+
+Found while testing: leaving a page while the 3D view was preparing raised an error, caused by the first version of this change. Fixed before release.
+
+### Tests
+
+On the final code: 121 of 121 unit tests and 75 of 75 browser tests in Edge pass, and the type check and lint are clean. One new test checks that a still figure is not drawn again and again. The upload, separation and account deletion tests also pass with pictures kept in the database, as on the live site.
+
+One browser test (style one piece, save as favourite) failed in two earlier runs at different steps. The 7 second freeze is the likely cause. It then passed five times in a row alone and in the final full run.
+
+### Limits
+
+- The free server's own delay after sleeping is unchanged.
+- Not measured on a phone or on the live site yet.
+
 ## 3D body in the fitting room and outfit builder, 24 December 2026
 
 The user reported that clothes fitted badly on both pages. Both used flat pictures: the fitting room stretched garment photos over the figure and the builder laid them on a board. Both now dress the same 3D body as the studio, a man unless the woman is chosen. The picture views remain as a second choice.

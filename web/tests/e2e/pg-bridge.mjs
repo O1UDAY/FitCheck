@@ -14,4 +14,4 @@ net.createServer(s => {
     while (buf.length >= 5 && buf.length >= buf.readInt32BE(1) + 1) { const n = buf.readInt32BE(1) + 1, m = buf.subarray(0, n), t = String.fromCharCode(m[0]); buf = buf.subarray(n); if (t === "X") return s.end(); group.push(m); if (t === "S" || t === "Q") { run(Buffer.concat(group)); group = []; } }
   });
   s.on("error", () => {}); s.on("close", () => { work.then(() => { if (owner === s) free(); }); });
-}).listen(3198, "127.0.0.1", () => console.log("ready"));
+}).listen(Number(process.env.PG_PORT || 3198), "127.0.0.1", () => console.log("ready"));

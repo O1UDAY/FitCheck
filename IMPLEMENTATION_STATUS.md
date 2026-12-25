@@ -7,16 +7,23 @@
 | Sign-up, login, logout, sessions, profile, account deletion, separation between users | Implemented and verified | Emails are covered below |
 | Cutting clothes and people out of photos | Implemented and verified | Tested on seven garments laid over a photo of a cluttered room and on one real person, not on a range of real garment photos |
 | Taking a top or bottom off the person wearing it | Implemented and verified | Needs a visible face to happen by itself |
-| Wardrobe: upload, cutout, adding without a picture, edit, delete, search, filters, laundry, duplicates | Implemented and verified | Type suggestions are often wrong and need checking |
+| Wardrobe: upload, cutout, adding without a picture, edit, delete, search, filters, laundry, duplicates | Implemented and verified | Only your own clothes, in a shop-style layout. Type suggestions were right for 82% of 1,155 test photos, so they still need a look. Hoodies and polo shirts are the weakest. There is no type for dresses or skirts |
 | Style advice: fixed rules, building around a piece, replacing pieces, favourites, reasons | Implemented and verified | No AI |
-| Fitting room: clothes worn on a 3D man or woman | Implemented and verified | Cut follows the garment type, not the exact piece |
+| Fitting room: clothes worn on a 3D man or woman | Implemented and verified | Tops and bottoms show your photo of the garment on the front. The shape follows the garment type, and the back is plain cloth. Shoes and accessories take only the colour |
 | Fitting room on your own photo, in 3D | Partially implemented | Front view only. Tried with one person's photos |
 | Fitting room, garment photos view: pose-aware preview, reshape, points | Implemented and verified | A preview from pictures, not a realistic render |
 | Realistic AI try-on | Blocked by external dependency | Needs a paid FASHN key. Tested against a local stand-in only |
 | Sending email | Blocked by external dependency | Needs a Resend key. Failure handling is tested |
 | 3D studio: man, woman, side panel, layers, light, save | Implemented and verified | Replaces the 3D closet room. Cut follows the garment type, not the exact piece |
 | 3D studio on your own photo | Partially implemented | Front view only. Tried with one person's photos |
-| Itinerary upload: dates, towns, activities, season | Implemented and verified | Fixed rules. Tested with a PDF, a chat message, an agency plan and a train ticket. Scans cannot be read |
+| Itinerary upload: dates, towns, activities, season | Implemented and verified | Fixed rules. Tested with a PDF, a chat message, an agency plan and a train ticket. Scans and screenshots cannot be read |
+| Do I have it, lent pieces, wardrobe insights | Implemented and verified | |
+| Backup as ZIP, restoring clothes from it | Implemented and verified | Outfits and trips are in the file but are not restored |
+| Moving to a Neon database | Implemented but not verified | Tested between two local databases, not yet with Neon itself |
+| Private outfit links | Implemented and verified | Can be turned off at any time |
+| Install on a phone | Implemented but not verified | Icons and settings are tested, a real phone is not |
+| Script rules and error records | Implemented and verified | The alert email needs an email key and was not tested |
+| Photos stored outside the database | Not implemented | Needs a storage account |
 | Seasonal trends | Implemented and verified | Counted from magazine headlines, checked every 6 hours |
 | Outfit builder on the 3D body, flat lay, lookbooks | Implemented and verified | On the body there is room for one piece of each kind |
 | Trip planner: destinations, activities, times, live weather, editable rules | Implemented and verified | No AI |

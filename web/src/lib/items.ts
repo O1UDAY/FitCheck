@@ -7,7 +7,7 @@ export type Item = {
   seasons: string[]; style_tags: string[]; price: number | null; purchase_date: string | null; wear_count: number; last_worn: string | null; favourite: boolean; notes: string;
   original_file: string | null; cutout_file: string | null; model_file: string | null; anchors: Anchors | null; sample_key: string | null;
   warmth: number | null; waterproof: boolean | null; windproof: boolean | null; breathability: number | null; formality: number | null; activities: string[];
-  weight_g: number | null; volume_l: number | null; rewear_limit: number | null; laundry: "clean" | "dirty" | "washing"; quantity: number; created_at: string;
+  weight_g: number | null; volume_l: number | null; rewear_limit: number | null; laundry: "clean" | "dirty" | "washing" | "away"; away_note: string; quantity: number; created_at: string;
 };
 /** Points on the garment picture, each as a fraction of its width and height. */
 export type Anchors = Record<string, [number, number]>;
@@ -47,4 +47,6 @@ export const SEASONS = ["spring", "summer", "autumn", "winter"];
 export const STYLES = ["Casual", "College", "Streetwear", "Old money", "Minimalist", "Winter", "Summer", "Date", "Formal", "Party", "Travel"];
 export const ACTIVITIES = ["sightseeing", "hiking", "beach", "gym", "business", "formal event", "dinner", "party", "travel", "relaxing", "snow sports"];
 export const CATEGORY_NAMES: Record<Category, string> = { tops: "Tops", bottoms: "Bottoms", footwear: "Footwear", accessories: "Accessories", basics: "Basics" };
+/** The small copy, for lists. */
+export const thumbOf = (i: Parameters<typeof imageOf>[0]) => { const u = imageOf(i); return u.startsWith("/api/") ? u + "?w=512" : u; };
 export const imageOf = (i: Pick<Item, "cutout_file" | "original_file"> & { sample_key?: string | null }) => (i.sample_key ? `/garments/${i.sample_key}.webp` : i.cutout_file || i.original_file ? `/api/files/${i.cutout_file || i.original_file}` : "");

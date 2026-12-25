@@ -1,6 +1,6 @@
 "use client";
 import * as THREE from "three";
-import { buildPerson, type Figure } from "@/components/three/person";
+import { buildPerson, type Figure, prepare } from "@/components/three/person";
 import { hasWebGL, lightRoom } from "@/components/three/kit";
 type Shot = { w: number; h: number; /** Middle of the picture and how many metres it is tall. */ at?: [number, number, number]; tall?: number; from?: [number, number, number]; shadow?: boolean };
 let kit: { gl: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null, queue: Promise<unknown> = Promise.resolve();
@@ -11,7 +11,7 @@ function studio() {
 /** Photographs a figure off screen. Pictures are made one at a time, so a page full of outfits cannot overload the device. */
 export function snapshot(f: Figure, s: Shot, also?: (g: THREE.Group, cam: THREE.PerspectiveCamera) => void): Promise<HTMLCanvasElement> {
   const job = queue.then(async () => {
-    const { gl, scene, cam } = studio(), g = await buildPerson(f), at = s.at ?? [0, 0.87, 0], tall = s.tall ?? 1.95, far = tall / 2 / Math.tan((cam.fov * Math.PI) / 360), dir = new THREE.Vector3(...(s.from ?? [0, 0.02, 1])).normalize(); gl.setPixelRatio(1); gl.setSize(s.w, s.h, false); cam.aspect = s.w / s.h; cam.position.set(...at).addScaledVector(dir, far); cam.lookAt(...at); cam.updateProjectionMatrix(); scene.add(g);
+    const { gl, scene, cam } = studio(), g = await buildPerson(f), at = s.at ?? [0, 0.87, 0], tall = s.tall ?? 1.95, far = tall / 2 / Math.tan((cam.fov * Math.PI) / 360), dir = new THREE.Vector3(...(s.from ?? [0, 0.02, 1])).normalize(); gl.setPixelRatio(1); gl.setSize(s.w, s.h, false); cam.aspect = s.w / s.h; cam.position.set(...at).addScaledVector(dir, far); cam.lookAt(...at); cam.updateProjectionMatrix(); await prepare({ gl, scene, camera: cam }, g); scene.add(g);
     try { gl.render(scene, cam); also?.(g, cam); const c = document.createElement("canvas"); c.width = s.w; c.height = s.h; c.getContext("2d")!.drawImage(gl.domElement, 0, 0); return c; } finally { scene.remove(g); g.userData.dispose(); }
   }); queue = job.catch(() => {}); return job;
 }

@@ -7,12 +7,12 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   async headers() {
-    return [{ source: "/models/isnet-1.onnx", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, { source: "/body/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
+    // Kept for a day, then shown at once while a newer copy is fetched. The tools must match the installed version, so they are only kept for the day.
+    return [{ source: "/garments/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }] }, { source: "/:tool(models|ort|mediapipe)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] }, { source: "/models/isnet-2.bin", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, { source: "/body/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
-        // Scripts are not restricted yet: the 3D and cutout code needs WebAssembly and inline scripts.
-        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        // The rules for scripts are in src/proxy.ts, because they change with every visit.
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },

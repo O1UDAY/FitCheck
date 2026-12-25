@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { mutate } from "swr";
 import type { Who } from "@/lib/body/load";
-import { layersFor, readPhoto, type SavedPhoto } from "@/lib/body/cut";
+import { layersFor, partsTaken, readPhoto, type SavedPhoto } from "@/lib/body/cut";
 import { canShow, wear } from "@/lib/body/wear";
 import { api, useApi } from "@/lib/client";
 import { CATEGORY_NAMES, slotOf, type Category, type Item } from "@/lib/items";
@@ -12,16 +12,16 @@ import { hasWebGL } from "./three/kit";
 import type { Figure, Layers } from "./three/person";
 import { coverOf, type Light, LIGHTS, Stage } from "./three/stage";
 import { Z } from "@/lib/figure";
+import { useStable } from "@/lib/stable";
 import { choose, chosen, parts as partsOf, type Look } from "@/lib/body/chosen";
 import { Empty, Garment, Pick, Problem, Skeletons, toast, useHistory, useUndoKeys } from "./ui";
-import { AddSamples } from "./wardrobe";
 type Model = Who | "you";
 const SKINS = ["#e6b99c", "#c98f6c", "#6d4431"], HAIR = [["#17110e", "Black"], ["#3b2417", "Brown"], ["#8a6238", "Fair"], ["#8d8a86", "Grey"]] as const, TABS: Category[] = ["tops", "bottoms", "footwear", "accessories"];
 export function Closet() {
   const { data, error, mutate } = useApi<{ items: Item[] }>("items"), photos = useApi<{ photos: SavedPhoto[] }>("photos"), qs = useSearchParams();
   if (error) return <div className="page"><Problem error={error} retry={() => mutate()} /></div>; if (!data || (!photos.data && !photos.error)) return <div className="page"><Skeletons n={3} h={420} /></div>;
   const items = data.items.filter(i => i.category !== "basics");
-  if (!items.length) return <div className="page"><h1 className="mb-8">3D studio</h1><Empty title="Nothing to wear yet" text="Add clothes and they appear beside the figure, ready to put on."><Link className="btn" href="/wardrobe/add">Add clothes</Link><AddSamples done={() => mutate()} /></Empty></div>;
+  if (!items.length) return <div className="page"><h1 className="mb-8">3D studio</h1><Empty title="Nothing to wear yet" text="Add clothes and they appear beside the figure, ready to put on."><Link className="btn" href="/wardrobe/add">Add clothes</Link></Empty></div>;
   return <Studio items={items} photos={(photos.data?.photos ?? []).filter(p => p.pose && p.view === "front")} start={(qs.get("wear") ?? "").split(",").filter(id => items.some(i => i.id === id))} />;
 }
 /** A first outfit from the user's own clothes, so the studio never opens on an undressed figure. */
@@ -31,8 +31,8 @@ function Studio({ items, photos, start }: { items: Item[]; photos: SavedPhoto[];
   useUndoKeys(h.undo, h.redo); useEffect(() => { if (model !== "you") choose({ who: model, look }); }, [model, look]);
   const worn = on.flatMap(id => items.filter(i => i.id === id)), body: Who = model === "woman" ? "woman" : "man", w = wear(worn, body, model === "you"), photo = photos.find(p => p.id === photoId) ?? photos[0];
   useEffect(() => { if (model !== "you" || !photo) return; let live = true; readPhoto(photo).then(p => { if (live) { setParts(p); setBusy(""); } }, e => { if (live) { setBusy(""); toast(e); setModel("man"); } }); return () => { live = false; }; }, [model, photo]);
-  const layers: Layers | null = model === "you" && parts ? layersFor(parts, worn) : null;
-  const figure: Figure = { ...partsOf({ who: body, look }), clothes: w.clothes, extras: w.extras, photo: layers };
+  const got = model === "you" ? parts : null, layers = useStable<Layers | null>([got, partsTaken(worn)], () => (got ? layersFor(got, worn) : null)), who = partsOf({ who: body, look });
+  const figure = useStable<Figure>([JSON.stringify([who, w.clothes, w.extras]), layers], () => ({ ...who, clothes: w.clothes, extras: w.extras, photo: layers }));
   const put = (i: Item) => { const s = slotOf(i); h.set(o => o.includes(i.id) ? o.filter(x => x !== i.id) : [...o.filter(x => { const y = items.find(z => z.id === x); return y && (slotOf(y) !== s || s === "jewellery"); }), i.id]); };
   const change = (m: Model) => { if (m === "you" && !photo) return; if (m === "you" && !parts) setBusy("Reading your photo"); setModel(m); };
   const save = async () => { setSaving(true); try { const f = new FormData(), cover = await coverOf(shot); if (cover) f.set("cover", cover); f.set("data", JSON.stringify({ name: (worn.slice(0, 2).map(i => i.name).join(" with ") || "Studio outfit").slice(0, 80), tags: [], mode: "fitting", photo_id: model === "you" ? photo?.id : null, items: worn.map((i, z) => ({ id: i.id, z: Z[slotOf(i)] + z / 100 | 0, transform: {} })) })); await api("outfits", "POST", f); mutate("outfits"); toast("Outfit saved. It is in Lookbooks."); } catch (e) { toast(e as Error); } finally { setSaving(false); } };

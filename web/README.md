@@ -16,7 +16,7 @@ node scripts/setup-assets.mjs
 npm run dev
 ```
 
-Open http://localhost:3000, create an account, and press "Try it with sample clothes" to look around. The second command copies the browser runtimes and downloads about 45 MB of vision models. It skips models that are already there.
+Open http://localhost:3000, create an account, and add photos of your own clothes. The site holds only what you add. The second command copies the browser runtimes and downloads about 45 MB of vision models. It skips models that are already there.
 
 Without any settings the site uses an embedded PostgreSQL (PGlite) and keeps everything in `.data`. Back up that folder to back up the site. Only one server may use it at a time.
 
@@ -36,8 +36,10 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | Setting | What it adds | Without it |
 | --- | --- | --- |
 | `DATABASE_URL` | A PostgreSQL 15+ server | Embedded database in `.data/db` |
+| `NEON_DATABASE_URL` | A free Neon database. If `DATABASE_URL` is set too, everything is copied from there once, at the first start | `DATABASE_URL` or the embedded database |
 | `FASHN_API_KEY` | Realistic AI try-on pictures (paid) | The fitting room says it is not set up |
 | `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window |
+| `ALERT_EMAIL` | An email the first time a new error appears. Needs the two email settings above | Errors are only counted in the database and printed in the server window |
 | `SIGNUPS_PER_HOUR` | How many accounts one visitor may create in an hour | 20 |
 | `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |
 | `FILES_IN_DB` | Set to 1 to keep pictures in the database when the disk does not persist | Pictures are stored in `DATA_DIR` |
@@ -51,6 +53,15 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | `npm run build:e2e`, then `npm run e2e` | Browser tests in Microsoft Edge, including `audit.spec.ts` for every fault found in the December 2026 audit, on a production build, with a separate data folder and a local stand-in for the try-on service |
 
 Set `PEOPLE_DIR` to a folder with a full-body photo named `a.jpg` to include the three tests that need a real person. They are skipped otherwise.
+
+## Render with a free Neon database
+
+1. In Neon, open the project, press "Connect" and copy the connection string.
+2. In Render, open the web service, then "Environment". Add `NEON_DATABASE_URL` with that string. Leave `DATABASE_URL` as it is.
+3. Save and deploy. The first time somebody opens the site, it copies every account, piece, picture, outfit and trip to Neon. The old database is only read. If the copy fails, nothing is kept and the site stays closed until the next try.
+4. Log in again, because logins on devices are not copied, and check your wardrobe. After that the old database can go, and `DATABASE_URL` can be removed.
+
+`npm run test:move` checks all of this with two test databases.
 
 ## Putting it online
 

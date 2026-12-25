@@ -4,16 +4,22 @@ import { imageOf, slotOf, type Anchors, type Item } from "../items";
 import { bodySkeleton, bottomMap, garmentSkeleton, guessAnchors, kindOf, manual, similarity, topMap, type Layer, type Map2, type P, type Pose, type Skel } from "./warp";
 export type Pic = { c: HTMLCanvasElement; bounds: { x: number; y: number; w: number; h: number }; guess: Anchors | null; halves: [number, number] | null };
 const pics = new Map<string, Promise<Pic>>(), F = Object.fromEntries(Object.entries(POINTS)) as Skel;
+/** Where the garment is in its picture, and its left and right edge at any height. */
+export function outline(c: HTMLCanvasElement) {
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+    const d = g.getImageData(0, 0, c.width, c.height).data, on = (x: number, y: number) => d[(y * c.width + x) * 4 + 3] > 90; let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0; const cols = new Uint8Array(c.width);
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (on(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); cols[x] = 1; }
+    if (x1 <= x0) { x0 = 0; y0 = 0; x1 = c.width; y1 = c.height; } const b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, row = (t: number): [number, number] | null => { const y = Math.min(c.height - 1, Math.round(y0 + t * b.h)); let a = -1, z = -1; for (let x = x0; x <= x1; x++) if (on(x, y)) { if (a < 0) a = x; z = x; } return a < 0 ? null : [(a - x0) / b.w, (z - x0) / b.w]; };
+    const core = (t: number, at: number): [number, number] | null => { const y = Math.min(c.height - 1, Math.round(y0 + t * b.h)), x = Math.round(x0 + at * b.w); if (!on(x, y)) return row(t); let a = x, z = x; while (a > x0 && on(a - 1, y)) a--; while (z < x1 && on(z + 1, y)) z++; return [(a - x0) / b.w, (z - x0) / b.w]; }, top = (u: number) => { const x = Math.min(x1, Math.max(x0, Math.round(x0 + u * b.w))); let y = y0; while (y < y1 && !on(x, y)) y++; return (y - y0) / b.h; };
+    return { bounds: b, row, cols, more: { core, top, tall: b.h / b.w } };
+}
 /** Loads a garment picture once and reads its outline. */
 export function picture(item: Item): Promise<Pic> {
   const src = wornImage(item, imageOf(item)), key = src + item.subcategory; let p = pics.get(key);
   if (!p) { p = (async () => {
     const im = await loadImage(src), k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), c = canvas(im.naturalWidth * k, im.naturalHeight * k), g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0, c.width, c.height);
-    const d = g.getImageData(0, 0, c.width, c.height).data, on = (x: number, y: number) => d[(y * c.width + x) * 4 + 3] > 90; let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0; const cols = new Uint8Array(c.width);
-    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (on(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); cols[x] = 1; }
-    if (x1 <= x0) { x0 = 0; y0 = 0; x1 = c.width; y1 = c.height; }
-    const b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, row = (t: number): [number, number] | null => { const y = Math.min(c.height - 1, Math.round(y0 + t * b.h)); let a = -1, z = -1; for (let x = x0; x <= x1; x++) if (on(x, y)) { if (a < 0) a = x; z = x; } return a < 0 ? null : [(a - x0) / b.w, (z - x0) / b.w]; };
-    const kind = kindOf(item), raw = kind === "rigid" ? null : guessAnchors(kind as "top", ["T-shirt", "Polo shirt", "Inner layer", "Shorts"].includes(item.subcategory), row), guess = raw && (Object.fromEntries(Object.entries(raw).map(([n, v]) => [n, [(x0 + v[0] * b.w) / c.width, (y0 + v[1] * b.h) / c.height]])) as Anchors);
+    const { bounds: b, row, cols, more } = outline(c), { x: x0, y: y0 } = b;
+    const kind = kindOf(item), raw = kind === "rigid" ? null : guessAnchors(kind as "top", ["T-shirt", "Polo shirt", "Inner layer", "Shorts"].includes(item.subcategory), row, more), guess = raw && (Object.fromEntries(Object.entries(raw).map(([n, v]) => [n, [(x0 + v[0] * b.w) / c.width, (y0 + v[1] * b.h) / c.height]])) as Anchors);
     // A pair of shoes with a clear gap in the middle can follow each foot on its own.
     let halves: Pic["halves"] = null; for (let x = Math.round((x0 + b.w * 0.35) / 2) * 2; x < x0 + b.w * 0.65; x += 2) if (!cols[x]) { halves = [x, x]; break; }
     return { c, bounds: b, guess, halves };

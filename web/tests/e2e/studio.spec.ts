@@ -45,3 +45,8 @@ test("home: the weather choice changes the outfit and is remembered", async ({ p
   for (const i of await items(page)) if (["Coat", "Leather jacket", "Blazer", "Hoodie", "Sweater", "Shirt"].includes(i.subcategory)) await page.request.delete("/api/items/" + i.id, { headers: O });
   await page.reload(); await expect(page.getByText(/Nothing clean is warm enough|Almost an outfit/).first()).toBeVisible();
 });
+
+test("a figure that stands still is not drawn over and over", async ({ page }) => {
+  await page.addInitScript(() => { const w = window as unknown as { draws: number }, P = WebGL2RenderingContext.prototype, o = P.drawElements; w.draws = 0; P.drawElements = function (...a) { w.draws++; return o.apply(this, a); }; }); const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+  await join(page.request); await page.goto("/closet"); await expect(page.getByTestId("studio")).toHaveAttribute("data-ready", "true", { timeout: 40_000 }); await page.waitForTimeout(2500); const a = await draws(); expect(a).toBeGreaterThan(0); await page.waitForTimeout(1500); expect((await draws()) - a).toBeLessThan(60); const b = await draws(); await page.getByRole("button", { name: "Turn right" }).click(); await expect.poll(draws).toBeGreaterThan(b + 100);
+});

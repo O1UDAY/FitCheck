@@ -12,7 +12,7 @@ const hanken = Hanken_Grotesk({ subsets: ["latin"], display: "swap", preload: fa
 const albert = Albert_Sans({ subsets: ["latin"], display: "swap", preload: false, variable: "--f-albert" });
 const brico = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", preload: false, axes: ["wdth"], variable: "--f-brico" });
 const archivo = Archivo({ subsets: ["latin"], display: "swap", preload: false, axes: ["wdth"], variable: "--f-archivo" });
-export const metadata: Metadata = { title: { default: "Toile", template: "%s | Toile" }, description: "Your wardrobe, a fitting room and a packing planner in one private place." };
+export const metadata: Metadata = { title: { default: "Toile", template: "%s | Toile" }, description: "Your wardrobe, a fitting room and a packing planner in one private place.", appleWebApp: { capable: true, title: "Toile" }, icons: { icon: "/favicon.ico", apple: "/icons/apple.png" } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

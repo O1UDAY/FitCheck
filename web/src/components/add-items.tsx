@@ -6,14 +6,14 @@ import { api, toBlob } from "@/lib/client";
 import type { Item } from "@/lib/items";
 import { applyMask, coloursOf, coverage, decode, findSubject, FULL, hasAlpha, prepare, trim, type Crop } from "@/lib/vision/cutout";
 import { type WornPart, wornParts } from "@/lib/vision/person";
-import { suggest } from "@/lib/vision/classify";
+import { around, suggest } from "@/lib/vision/classify";
 import { family } from "@/lib/style/colour";
 import { BrushTool, CropTool, fullMask } from "./cutout-editor";
 import { blank, ItemForm, type Draft } from "./item-form";
 import { useUnsaved } from "@/lib/unsaved";
 import { Pick, toast } from "./ui";
 type Piece = WornPart | "Everything";
-type Job = { key: number; file: File; bmp?: ImageBitmap; turn: number; crop: Crop; src?: HTMLCanvasElement; mask?: HTMLCanvasElement; preview?: string; draft: Draft; touched: boolean; hint: string; state: "reading" | "cutting" | "ready" | "saving" | "saved" | "error"; error: string; /** Set when the clothes are being worn in the picture. */ worn?: Awaited<ReturnType<typeof wornParts>>; part?: Piece; loading?: number; warn: string; similar: string[] };
+type Job = { key: number; file: File; bmp?: ImageBitmap; turn: number; crop: Crop; src?: HTMLCanvasElement; mask?: HTMLCanvasElement; preview?: string; draft: Draft; touched: boolean; hint: string; state: "reading" | "cutting" | "ready" | "saving" | "saved" | "error"; error: string; /** Set when the clothes are being worn in the picture. */ worn?: Awaited<ReturnType<typeof wornParts>>; part?: Piece; loading?: number; warn: string; /** Second guess for the type. */ other?: { category: Item["category"]; subcategory: string }; similar: string[] };
 let key = 0;
 export function AddItems() {
   const [jobs, setJobs] = useState<Job[]>([]), [at, setAt] = useState<number | null>(null), [tool, setTool] = useState<"Result" | "Crop and turn" | "Clean up edges">("Result"), [over, setOver] = useState(false), live = useRef<Job[]>([]), chain = useRef(Promise.resolve());
@@ -26,15 +26,15 @@ export function AddItems() {
     const j = get(k); if (!j?.bmp) return; put(k, { state: "cutting", warn: "", loading: undefined });
     const src = prepare(j.bmp, j.turn, j.crop); let mask: HTMLCanvasElement, warn = "", worn: Job["worn"] = null;
     if (hasAlpha(src)) mask = fullMask(src);
-    else try { mask = await findSubject(src, { onLoad: p => put(k, { loading: p < 1 ? p : undefined }) }); worn = await wornParts(src, mask).catch(() => null); if (worn) { const w: WornPart = worn.parts.Top ? "Top" : "Bottom"; part ??= worn.sure ? w : "Everything"; if (part !== "Everything") { part = worn.parts[part] ? part : w; mask = worn.parts[part]!; } warn = part === "Everything" ? (worn.sure ? "" : "If someone is wearing these clothes, choose the piece to keep.") : `These clothes are being worn, so the person was taken out and the ${part.toLowerCase()} was kept. Hands in front of it leave gaps. Choose Everything if that is wrong.`; } const c = coverage(applyMask(src, mask)); if (c < 0.03) { mask = fullMask(src); warn = "No clear garment was found, so the whole photo is kept. Crop closer or paint the background out."; } else if (c > 0.93) warn = "The background may still be there. Use Clean up edges to paint it out."; }
+    else try { mask = await findSubject(src, { gaps: true, onLoad: p => put(k, { loading: p < 1 ? p : undefined }) }); worn = await wornParts(src, mask).catch(() => null); if (worn) { const w: WornPart = worn.parts.Top ? "Top" : "Bottom"; part ??= worn.sure ? w : "Everything"; if (part !== "Everything") { part = worn.parts[part] ? part : w; mask = worn.parts[part]!; } warn = part === "Everything" ? (worn.sure ? "" : "If someone is wearing these clothes, choose the piece to keep.") : `These clothes are being worn, so the person was taken out and the ${part.toLowerCase()} was kept. Hands in front of it leave gaps. Choose Everything if that is wrong.`; } const c = coverage(applyMask(src, mask)); if (c < 0.03) { mask = fullMask(src); warn = "No clear garment was found, so the whole photo is kept. Crop closer or paint the background out."; } else if (c > 0.93) warn = "The background may still be there. Use Clean up edges to paint it out."; }
     catch { mask = fullMask(src); warn = "Background removal could not start on this device. You can paint the background out by hand."; }
     const out = trim(applyMask(src, mask)); put(k, { src, mask, warn, worn, part: worn ? part : undefined }); await show(k, out);
     const cols = coloursOf(out), now = get(k); if (!now) return;
-    if (!now.touched) { let s = null; try { s = await suggest(out); } catch { /* the form simply starts without a suggestion */ }
+    if (!now.touched) { let s = null; try { s = await suggest(out, worn || hasAlpha(src) ? undefined : around(src, mask)); } catch { /* the form simply starts without a suggestion */ }
       const f = cols[0] ? family(cols[0]) : "", d = { ...get(k)!.draft, colour: cols[0] ?? "#888888", colours: cols.slice(1) };
       if (s) { d.category = s.category; d.subcategory = s.subcategory; }
       if (!d.name) d.name = `${f ? f.charAt(0).toUpperCase() + f.slice(1) : "New"} ${s ? s.subcategory.toLowerCase() : "piece"}`;
-      if (get(k) && !get(k)!.touched) put(k, { draft: d, hint: s ? `Suggested from the picture. Please check it.` : "The picture gave no clear type. Please choose one." }); }
+      if (get(k) && !get(k)!.touched) put(k, { other: s?.or, draft: d, hint: s ? "Suggested from the picture. Please check it." : "The picture gave no clear type. Please choose one." }); }
     put(k, { state: "ready" });
   };
   const add = (files: Iterable<File>) => {
@@ -70,7 +70,7 @@ export function AddItems() {
         {tool === "Clean up edges" && j.src && j.mask && <BrushTool key={j.key} src={j.src} mask={j.mask} onDone={() => { const n = get(j.key)!; show(j.key, trim(applyMask(n.src!, n.mask!))); }} />}
         {j.warn && <p role="status">{j.warn}</p>}{j.worn && j.state === "ready" && <Pick label="Which piece" all={([...(j.worn.parts.Top ? ["Top"] : []), ...(j.worn.parts.Bottom ? ["Bottom"] : []), "Everything"] as Piece[])} value={j.part ?? "Everything"} onChange={p => cut(j.key, p)} />}</>}</div>
       {j.state === "saved" ? <div className="panel grid gap-4 justify-items-start" role="status"><h2>{j.draft.name} is in your wardrobe</h2>{j.similar.length > 0 && <p>It looks very similar to {j.similar.join(", ")}. If it is the same piece, delete one of them.</p>}<div className="flex gap-4 flex-wrap">{jobs.some(x => x.state === "ready") && <button className="btn" onClick={() => setAt(jobs.find(x => x.state === "ready")!.key)}>Next picture</button>}<Link className="btn line" href="/wardrobe">See wardrobe</Link></div></div> :
-        j.state !== "error" && <form className="grid gap-6" onSubmit={async e => { e.preventDefault(); if (await save(j.key)) { const n = live.current.find(x => x.state === "ready"); if (n) setAt(n.key); } }}><ItemForm value={j.draft} suggested={j.hint} onChange={draft => put(j.key, { draft, touched: true })} />{j.error && <p className="err" role="alert">{j.error}</p>}<div className="flex gap-5 items-center"><button className="btn" disabled={j.state !== "ready"}>{j.state === "saving" ? "Saving" : "Save piece"}</button><button type="button" className="lnk" onClick={() => { live.current = live.current.filter(x => x.key !== j.key); setAt(live.current.find(x => x.state !== "saved")?.key ?? null); sync(); }}>Discard</button></div></form>}
+        j.state !== "error" && <form className="grid gap-6" onSubmit={async e => { e.preventDefault(); if (await save(j.key)) { const n = live.current.find(x => x.state === "ready"); if (n) setAt(n.key); } }}>{j.other && !j.touched && <button type="button" className="btn line justify-self-start" onClick={() => put(j.key, { touched: true, other: undefined, draft: { ...j.draft, ...j.other!, name: j.draft.name.replace(new RegExp(`${j.draft.subcategory}$`, "i"), j.other!.subcategory.toLowerCase()) } })}>Not a {j.draft.subcategory.toLowerCase()}? Make it a {j.other.subcategory.toLowerCase()}</button>}<ItemForm value={j.draft} suggested={j.hint} onChange={draft => put(j.key, { draft, touched: true })} />{j.error && <p className="err" role="alert">{j.error}</p>}<div className="flex gap-5 items-center"><button className="btn" disabled={j.state !== "ready"}>{j.state === "saving" ? "Saving" : "Save piece"}</button><button type="button" className="lnk" onClick={() => { live.current = live.current.filter(x => x.key !== j.key); setAt(live.current.find(x => x.state !== "saved")?.key ?? null); sync(); }}>Discard</button></div></form>}
     </div>}
   </div>;
 }

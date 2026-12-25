@@ -2,6 +2,7 @@ import "server-only";
 import { z, ZodError } from "zod";
 import { currentUser, sha, type User } from "./auth";
 import { q } from "./db";
+import { fault } from "./faults";
 
 export class HttpError extends Error { constructor(public status: number, message: string, public data?: object) { super(message); } }
 export const notFound = (what = "That") => new HttpError(404, `${what} was not found.`);
@@ -32,7 +33,7 @@ const run = (fn: (req: Request, ctx: Ctx) => Promise<unknown>) => async (req: Re
     if (e instanceof HttpError) return Response.json({ error: e.message, ...e.data }, { status: e.status });
     if (e instanceof ZodError) return Response.json({ error: e.issues.map(i => `${i.path.join(" ") || "Request"}: ${i.message}`).join(". ") }, { status: 400 });
     if (BAD_TEXT.has((e as { code?: string })?.code ?? "")) return Response.json({ error: "The text holds a character that cannot be saved. Remove it and try again." }, { status: 400 });
-    console.error(e);
+    console.error(e); await fault(`${req.method} ${new URL(req.url).pathname}`, e instanceof Error ? e.message : String(e));
     return Response.json({ error: "Something went wrong on our side. Nothing was changed. Try again." }, { status: 500 });
   }
 };

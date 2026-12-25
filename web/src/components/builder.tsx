@@ -14,7 +14,6 @@ import { coverOf, Stage } from "./three/stage";
 import { hasWebGL } from "./three/kit";
 import { Chips, Empty, Garment, Modal, Pick, Problem, Skeletons, toast, useHistory, useUndoKeys } from "./ui";
 import { mayLeave, useUnsaved } from "@/lib/unsaved";
-import { AddSamples } from "./wardrobe";
 /** Position is the centre of the piece and `w` its width, all as fractions of the board width. */
 type Piece = { id: string; x: number; y: number; w: number; r: number; z: number };
 const TALL = 1.25, PAPERS = ["#f4f1e8", "#ffffff", "#dcd5c6", "#c9ced2", "#26272b"];
@@ -22,7 +21,7 @@ const place = (i: Item, z: number): Piece => { const b = boxOf(i), s = slotOf(i)
 export function Builder() {
   const items = useApi<{ items: Item[] }>("items"), qs = useSearchParams(), oid = qs.get("outfit"), saved = useApi<{ outfit: OutfitRow }>(oid ? `outfits/${oid}` : null), err = items.error ?? saved.error;
   if (err) return <div className="page"><Problem error={err} retry={() => { items.mutate(); saved.mutate(); }} /></div>; if (!items.data || (oid && !saved.data)) return <div className="page"><Skeletons n={3} h={520} /></div>;
-  if (!items.data.items.length) return <div className="page"><h1 className="mb-8">Outfit builder</h1><Empty title="No pieces to arrange" text="Add clothes first. Then lay them out here like a page in a magazine."><Link className="btn" href="/wardrobe/add">Add clothes</Link><AddSamples done={() => items.mutate()} /></Empty></div>;
+  if (!items.data.items.length) return <div className="page"><h1 className="mb-8">Outfit builder</h1><Empty title="No pieces to arrange" text="Add clothes first. Then lay them out here like a page in a magazine."><Link className="btn" href="/wardrobe/add">Add clothes</Link></Empty></div>;
   return <Board key={oid ?? "new"} items={items.data.items} outfit={saved.data?.outfit ?? null} start={(qs.get("items") ?? "").split(",").filter(Boolean)} />;
 }
 function Board({ items, outfit, start }: { items: Item[]; outfit: OutfitRow | null; start: string[] }) {

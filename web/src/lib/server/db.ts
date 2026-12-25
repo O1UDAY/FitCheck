@@ -1,18 +1,23 @@
 import "server-only";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { moveFrom } from "./move";
 
 export interface Queryable { q<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]> }
 interface Driver extends Queryable { exec(sql: string): Promise<unknown>; tx<R>(fn: (t: Queryable) => Promise<R>): Promise<R> }
 
 export const dataDir = () => path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.DATA_DIR || ".data");
 
+/** NEON_DATABASE_URL wins. A DATABASE_URL beside it is the old place, which is copied from once. */
+const url = () => process.env.NEON_DATABASE_URL?.trim() || process.env.DATABASE_URL;
 async function connect(): Promise<Driver> {
-  if (process.env.DATABASE_URL) {
+  if (url()) {
     const pg = await import("pg");
     pg.default.types.setTypeParser(1082, v => v);
     pg.default.types.setTypeParser(1700, v => Number(v));
-    const pool = new pg.default.Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+    const pool = new pg.default.Pool({ connectionString: url(), max: 10, connectionTimeoutMillis: 20000 });
+    // A database that goes to sleep closes its idle connections. Without this line that would stop the whole site.
+    pool.on("error", e => console.error("A database connection was closed:", e.message));
     return {
       q: async <T,>(sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows as T[],
       exec: sql => pool.query(sql),
@@ -46,6 +51,7 @@ async function open() {
     if (done.has(f)) continue;
     await d.exec(`begin; ${await readFile(path.join(dir, f), "utf8")}; insert into migrations(name) values ('${f}'); commit;`);
   }
+  const old = process.env.DATABASE_URL; if (process.env.NEON_DATABASE_URL && old && old !== url()) await moveFrom(old, d.tx);
   return d;
 }
 

@@ -1,5 +1,6 @@
 import { canvas } from "../client";
 import { dominant } from "../style/colour";
+import { unpack } from "./unpack";
 export type Crop = { x: number; y: number; w: number; h: number };
 export const FULL: Crop = { x: 0, y: 0, w: 1, h: 1 };
 const MAX = 1400;
@@ -20,7 +21,7 @@ type Tool = { ort: Ort; s: import("onnxruntime-web").InferenceSession; size: num
 let careful: Promise<Tool | null> | null = null, small: Promise<Tool> | null = null;
 const listeners = new Set<(part: number) => void>();
 async function fetchAll(url: string) {
-  const r = await fetch(url); if (!r.ok || !r.body) throw new Error("The cutout tool could not be loaded."); const all = Number(r.headers.get("content-length")) || 88_152_708, out: Uint8Array[] = []; let n = 0; const from = r.body.getReader();
+  const r = await fetch(url); if (!r.ok || !r.body) throw new Error("The cutout tool could not be loaded."); const all = Number(r.headers.get("content-length")) || 44_237_952, out: Uint8Array[] = []; let n = 0; const from = r.body.getReader();
   for (;;) { const { done, value } = await from.read(); if (done) break; out.push(value); n += value.length; listeners.forEach(f => f(Math.min(1, n / all))); }
   const b = new Uint8Array(n); let o = 0; for (const x of out) { b.set(x, o); o += x.length; } return b;
 }
@@ -28,7 +29,7 @@ type Gpu = { gpu?: { requestAdapter: () => Promise<unknown> }; deviceMemory?: nu
 let card: Promise<boolean> | null = null; const hasCard = () => (card ??= (async () => !!(await (navigator as unknown as Gpu).gpu?.requestAdapter().catch(() => null)))());
 const loadCareful = () => (careful ??= (async () => {
   const nav = navigator as unknown as Gpu, phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820, gpu = await hasCard(); if (!gpu && (phone || (nav.deviceMemory ?? 4) < 8)) return null;
-  const file = await fetchAll("/models/isnet-1.onnx"), make = async (ep: "webgpu" | "wasm"): Promise<Tool> => { const ort = (ep === "webgpu" ? await import("onnxruntime-web/webgpu") : await import("onnxruntime-web/wasm")) as unknown as Ort; ort.env.wasm.wasmPaths = "/ort/"; ort.env.wasm.numThreads = 1; return { ort, s: await ort.InferenceSession.create(file, { executionProviders: [ep] }), size: 1024, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], gpu: ep === "webgpu" }; };
+  const file = await unpack(await fetchAll("/models/isnet-2.bin")), make = async (ep: "webgpu" | "wasm"): Promise<Tool> => { const ort = (ep === "webgpu" ? await import("onnxruntime-web/webgpu") : await import("onnxruntime-web/wasm")) as unknown as Ort; ort.env.wasm.wasmPaths = "/ort/"; ort.env.wasm.numThreads = 1; return { ort, s: await ort.InferenceSession.create(file, { executionProviders: [ep] }), size: 1024, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], gpu: ep === "webgpu" }; };
   if (gpu) try { return await make("webgpu"); } catch { if (phone) return null; } return make("wasm");
 })().catch(() => null));
 const loadSmall = () => (small ??= (async (): Promise<Tool> => { const ort = await import("onnxruntime-web/wasm") as unknown as Ort; ort.env.wasm.wasmPaths = "/ort/"; ort.env.wasm.numThreads = 1; return { ort, s: await ort.InferenceSession.create("/models/u2netp.onnx", { executionProviders: ["wasm"] }), size: 320, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], gpu: false }; })().catch(e => { small = null; throw e; }));
@@ -49,22 +50,37 @@ function grow(on: Uint8Array, W: number, H: number, R: number) {
 function fillHoles(keep: Uint8Array, a: Float32Array, W: number, H: number, most: number) {
   const seen = new Uint8Array(keep.length); for (let i = 0; i < keep.length; i++) { if (keep[i] || seen[i]) continue; const q = [i]; seen[i] = 1; let edge = false; for (let h = 0; h < q.length; h++) { const p = q[h], x = p % W; if (!x || x === W - 1 || p < W || p >= W * (H - 1)) edge = true; for (const n of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (n >= 0 && n < keep.length && !keep[n] && !seen[n]) { seen[n] = 1; q.push(n); } } if (!edge && q.length < most) for (const p of q) { keep[p] = 1; a[p] = 1; } }
 }
-/** Drops half-seen things and loose scraps. Clear parts at least a tenth of the largest stay, so a pair of shoes stays a pair. */
+/** Takes out strips thinner than a shoelace, such as lines between floor tiles or the wire of a hanger, and whatever hung on only by them. */
+function noThreads(a: Float32Array, W: number, H: number) {
+  const off = new Uint8Array(a.length), r = Math.max(1, Math.round(W / 300)); for (let i = 0; i < a.length; i++) off[i] = a[i] < 0.5 ? 1 : 0; const thick = grow(off, W, H, r); for (let i = 0; i < thick.length; i++) thick[i] = thick[i] ? 0 : 1; const back = grow(thick, W, H, r + 2); let cut = 0, all = 0; for (let i = 0; i < a.length; i++) if (!off[i]) { all++; if (!back[i]) cut++; }
+  if (cut < all * 0.06) for (let i = 0; i < a.length; i++) if (!back[i]) a[i] = 0;
+}
+/** Finds floor or wall that shows between a sleeve and the body. It has a colour that is common around the garment and rare on it. */
+export function patches(a: Float32Array, d: Uint8ClampedArray, W: number, H: number) {
+  const bin = (i: number) => ((d[i * 4] >> 4) << 8) | ((d[i * 4 + 1] >> 4) << 4) | (d[i * 4 + 2] >> 4), on = new Float32Array(4096), off = new Float32Array(4096); let n = 0, m = 0; for (let i = 0; i < a.length; i++) if (a[i] > 0.6) { on[bin(i)]++; n++; } else if (a[i] < 0.05) { off[bin(i)]++; m++; } if (n < 200 || m < n * 0.05) return 0;
+  // Neighbouring shades count too, so light and shadow on the same floor belong together.
+  const soft = (h: Float32Array) => { const o = new Float32Array(4096); for (let r = 0; r < 16; r++) for (let g = 0; g < 16; g++) for (let b = 0; b < 16; b++) { let s = 0; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (r + x >= 0 && r + x < 16 && g + y >= 0 && g + y < 16 && b + z >= 0 && b + z < 16) s += h[((r + x) << 8) | ((g + y) << 4) | (b + z)]; o[(r << 8) | (g << 4) | b] = s; } return o; }, O = soft(on), F = soft(off), like = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) if (a[i] > 0.3) { const b = bin(i), p = O[b] / n, q = F[b] / m; if (q > 0.02 && q > p * 5 && p < 0.12) like[i] = 1; }
+  const not = new Uint8Array(a.length), r = Math.max(1, Math.round(W / 400)); for (let i = 0; i < a.length; i++) not[i] = like[i] ? 0 : 1; const core = grow(not, W, H, r), seen = new Uint8Array(a.length), gone = new Uint8Array(a.length); let cut = 0;
+  for (let i = 0; i < a.length; i++) { if (core[i] || seen[i]) continue; const q = [i]; seen[i] = 1; let edge = false; for (let h = 0; h < q.length; h++) { const p = q[h], x = p % W; for (const o of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (o >= 0 && o < a.length) { if (a[o + (o - p) * (r + 1)] < 0.3) edge = true; if (!core[o] && !seen[o]) { seen[o] = 1; q.push(o); } } } if (q.length > n * (edge ? 0.0012 : 0.004) && q.length < n * 0.12) { cut += q.length; for (const p of q) gone[p] = 1; } }
+  if (!cut) return 0; const wide = grow(gone, W, H, r + 2); for (let i = 0; i < a.length; i++) if (wide[i] && (gone[i] || like[i])) a[i] = 0; return cut / n;
+}
+/** Drops half-seen things and loose scraps. Clear parts at least a fifth of the largest stay, so a pair of shoes stays a pair. */
 export function tidy(from: Float32Array, W: number, H: number) {
-  const a = from.slice();
+  const a = from.slice(); noThreads(a, W, H);
   const id = new Int32Array(W * H), sizes = [0], sure = [0], stack: number[] = []; let n = 0;
   for (let i = 0; i < a.length; i++) { if (id[i] || a[i] < 0.5) continue; n++; let s = 0, c = 0; stack.push(i); id[i] = n; while (stack.length) { const p = stack.pop()!, x = p % W; s++; if (a[p] > 0.8) c++; for (const q of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (q >= 0 && q < a.length && !id[q] && a[q] >= 0.5) { id[q] = n; stack.push(q); } } sizes.push(s); sure.push(c / s); }
-  const most = Math.max(...sizes), keep = new Uint8Array(a.length), firm = new Uint8Array(a.length), R = Math.max(2, Math.round(W / 256)); for (let i = 0; i < a.length; i++) if (id[i] && sizes[id[i]] >= most * (sure[id[i]] > 0.5 ? 0.1 : 0.3)) { keep[i] = 1; if (a[i] > 0.8) firm[i] = 1; }
+  const most = Math.max(...sizes), keep = new Uint8Array(a.length), firm = new Uint8Array(a.length), R = Math.max(2, Math.round(W / 256)); for (let i = 0; i < a.length; i++) if (id[i] && sizes[id[i]] >= most * (sure[id[i]] > 0.5 ? 0.2 : 0.3)) { keep[i] = 1; if (a[i] > 0.8) firm[i] = 1; }
   // Where a part is mostly clear, a faint patch hanging off it is background. Soft edges stay only right next to the part.
   const by = grow(firm, W, H, R * 2); for (let i = 0; i < a.length; i++) if (keep[i] && sure[id[i]] > 0.5 && !by[i]) keep[i] = 0; fillHoles(keep, a, W, H, most * 0.004); const near = grow(keep, W, H, R);
   const o = new Float32Array(a.length); if (!n) return o; for (let i = 0; i < a.length; i++) if (near[i]) { const t = Math.min(1, Math.max(0, (a[i] - 0.3) / 0.5)); o[i] = t * t * (3 - 2 * t); } return o;
 }
 /** Separates the garment or person from the background, on this device. Returns an opacity value per pixel. `quick` uses the careful tool only where it takes about a second. */
-export async function findSubject(src: HTMLCanvasElement, { quick = false, onLoad }: { quick?: boolean; onLoad?: (part: number) => void } = {}) {
+export async function findSubject(src: HTMLCanvasElement, { quick = false, gaps = false, onLoad }: { quick?: boolean; /** Also look for background between sleeves and body. For clothes, not for people. */ gaps?: boolean; onLoad?: (part: number) => void } = {}) {
   if (onLoad) listeners.add(onLoad); let a: Float32Array | null = null, N = 320;
   try { const t = quick && !(await hasCard()) ? null : await loadCareful(); if (t && (t.gpu || !quick)) { a = await run(t, src); N = t.size; } } catch { careful = Promise.resolve(null); } finally { if (onLoad) listeners.delete(onLoad); }
   if (!a) { const t = await loadSmall(); a = await run(t, src); N = t.size; }
-  const c = canvas(N, N), g = c.getContext("2d")!, m = g.createImageData(N, N), o = tidy(a, N, N); for (let i = 0; i < N * N; i++) m.data[i * 4 + 3] = 255 * o[i]; g.putImageData(m, 0, 0);
+  const c = canvas(N, N), g = c.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, N, N); if (gaps) patches(a, g.getImageData(0, 0, N, N).data, N, N); const m = g.createImageData(N, N), o = tidy(a, N, N); for (let i = 0; i < N * N; i++) m.data[i * 4 + 3] = 255 * o[i]; g.putImageData(m, 0, 0);
   const big = canvas(src.width, src.height), b = big.getContext("2d", { willReadFrequently: true })!; b.imageSmoothingQuality = "high"; b.drawImage(c, 0, 0, src.width, src.height); return big;
 }
 /** Takes out the one thing that was pressed: everything joined to that spot whose colour changes only gradually. Returns false when there was nothing there. */

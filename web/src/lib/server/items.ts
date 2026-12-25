@@ -13,7 +13,7 @@ export const itemInput = z.object({
   seasons: words(4), style_tags: words(), price: z.number().min(0).max(1e7).nullable(), purchase_date: z.iso.date().nullable(), favourite: z.boolean(), notes: z.string().max(1000),
   anchors: z.record(z.string().max(20), z.tuple([z.number(), z.number()])).nullable(),
   warmth: z.int().min(0).max(5).nullable(), waterproof: z.boolean().nullable(), windproof: z.boolean().nullable(), breathability: z.int().min(1).max(5).nullable(), formality: z.int().min(1).max(5).nullable(),
-  activities: words(), weight_g: z.int().min(1).max(20000).nullable(), volume_l: z.number().positive().max(100).nullable(), rewear_limit: z.int().min(1).max(99).nullable(), laundry: z.enum(["clean", "dirty", "washing"]), quantity: z.int().min(1).max(50),
+  activities: words(), weight_g: z.int().min(1).max(20000).nullable(), volume_l: z.number().positive().max(100).nullable(), rewear_limit: z.int().min(1).max(99).nullable(), laundry: z.enum(["clean", "dirty", "washing", "away"]), away_note: z.string().max(120), quantity: z.int().min(1).max(50),
   wear_count: z.int().min(0).max(100000),
 }).partial();
 export type ItemInput = z.infer<typeof itemInput>;

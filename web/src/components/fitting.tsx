@@ -16,7 +16,6 @@ import { hasWebGL } from "./three/kit";
 import { coverOf, Stage } from "./three/stage";
 import { Chips, Confirm, Empty, Garment, Modal, Pick, Problem, Skeletons, toast, useHistory, useUndoKeys } from "./ui";
 import { useUnsaved } from "@/lib/unsaved";
-import { AddSamples } from "./wardrobe";
 type Photo = { id: string; file_id: string; mask_file: string | null; view: "front" | "side" | "back"; pose: Pose | null; warnings: string[]; width: number; height: number };
 type JobRow = { id: string; status: "queued" | "running" | "done" | "failed"; error: string | null; photo_id: string | null; item_ids: string[]; result_file: string | null; created_at: string };
 const STAGE = 1200, BONES: [string, string][] = [["lShoulder", "rShoulder"], ["lShoulder", "lElbow"], ["lElbow", "lWrist"], ["rShoulder", "rElbow"], ["rElbow", "rWrist"], ["lShoulder", "lHip"], ["rShoulder", "rHip"], ["lHip", "rHip"], ["lHip", "lKnee"], ["lKnee", "lAnkle"], ["rHip", "rKnee"], ["rKnee", "rAnkle"]];
@@ -27,7 +26,7 @@ export function Fitting() {
   const items = useApi<{ items: Item[] }>("items"), photos = useApi<{ photos: Photo[] }>("photos"), qs = useSearchParams(), oid = qs.get("outfit"), saved = useApi<{ outfit: OutfitRow }>(oid ? `outfits/${oid}` : null), err = items.error ?? photos.error ?? saved.error;
   if (err) return <div className="page"><Problem error={err} retry={() => { items.mutate(); photos.mutate(); if (oid) saved.mutate(); }} /></div>;
   if (!items.data || !photos.data || (oid && !saved.data)) return <div className="page"><Skeletons n={3} h={520} /></div>;
-  if (!items.data.items.length) return <div className="page"><h1 className="mb-8">Fitting room</h1><Empty title="Nothing to try on yet" text="Add clothes to your wardrobe first, then put them on your own photo here."><Link className="btn" href="/wardrobe/add">Add clothes</Link><AddSamples done={() => items.mutate()} /></Empty></div>;
+  if (!items.data.items.length) return <div className="page"><h1 className="mb-8">Fitting room</h1><Empty title="Nothing to try on yet" text="Add clothes to your wardrobe first, then put them on your own photo here."><Link className="btn" href="/wardrobe/add">Add clothes</Link></Empty></div>;
   return <Room items={items.data.items} photos={photos.data.photos} reload={() => photos.mutate()} outfit={saved.data?.outfit ?? null} wear={(qs.get("wear") ?? "").split(",").filter(Boolean)} reloadItems={() => items.mutate()} />;
 }
 function Room({ items, photos, reload, outfit, wear, reloadItems }: { items: Item[]; photos: Photo[]; reload: () => void; outfit: OutfitRow | null; wear: string[]; reloadItems: () => void }) {

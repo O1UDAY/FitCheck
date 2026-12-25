@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { imageOf, type Item } from "@/lib/items";
+import { imageOf, thumbOf, type Item } from "@/lib/items";
 
 let push: (t: string) => void = () => {};
 export const toast = (t: unknown) => push(t instanceof Error ? t.message : String(t));
@@ -23,7 +23,7 @@ export function Confirm({ ask, onClose }: { ask: { title: string; text: string; 
 export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) { return <div className="panel py-14 text-center grid justify-items-center gap-3"><h2>{title}</h2><p className="mid max-w-[46ch]">{text}</p><div className="flex gap-4 flex-wrap justify-center mt-3">{children}</div></div>; }
 export function Problem({ error, retry }: { error: Error; retry: () => void }) { return <div className="panel grid gap-3 justify-items-start" role="alert"><h2>This did not load</h2><p>{error.message}</p><button className="btn" onClick={retry}>Try again</button></div>; }
 export const Skeletons = ({ n = 8, h = 220 }: { n?: number; h?: number }) => <div className="grid-auto" aria-label="Loading" role="status">{Array.from({ length: n }, (_, i) => <div key={i} className="sk" style={{ height: h }} />)}</div>;
-export function Garment({ item, className = "" }: { item: Item; className?: string }) { return <span className={`tile ${className}`} style={imageOf(item) ? undefined : { boxShadow: `inset 0 -10px 0 ${item.colour}` }}>{imageOf(item) ? <img src={imageOf(item)} alt="" draggable={false} loading="lazy" /> : <span className="text-sm text-center text-[var(--tile-ink)]">No picture</span>}</span>; }
+export function Garment({ item, className = "", large = false, sharp = false }: { item: Item; className?: string; large?: boolean; /** The full picture for big tiles on sharp screens. */ sharp?: boolean }) { return <span className={`tile ${className}`} style={imageOf(item) ? undefined : { boxShadow: `inset 0 -10px 0 ${item.colour}` }}>{imageOf(item) ? <img src={large ? imageOf(item) : thumbOf(item)} srcSet={sharp && imageOf(item) ? `${thumbOf(item)} 512w, ${imageOf(item)} 1200w` : undefined} sizes={sharp ? "(max-width: 700px) 46vw, 24vw" : undefined} alt="" draggable={false} loading="lazy" decoding="async" /> : <span className="text-sm text-center text-[var(--tile-ink)]">No picture</span>}</span>; }
 export function Chips<T extends string>({ all, value, onChange, label, names }: { all: readonly T[]; value: T[]; onChange: (v: T[]) => void; label: string; names?: Record<string, string> }) {
   return <div role="group" aria-label={label} className="flex flex-wrap gap-2">{all.map(a => <button key={a} type="button" className="chip" aria-pressed={value.includes(a)} onClick={() => onChange(value.includes(a) ? value.filter(v => v !== a) : [...value, a])}>{names?.[a] ?? a}</button>)}</div>;
 }
