@@ -68,6 +68,8 @@ export function readItinerary(text: string, today: string): Draft {
   }
   if (first && items.length) for (const i of items) if (!i.date) i.date = add(first, i.day - 1); const spans = first && last ? gap(first, last) + 1 : 0, days = Math.min(35, Math.max(spans, most)); if (first && days > spans) last = add(first, days - 1);
   if (first) for (const i of items) i.day = gap(first, i.date) + 1; const same = new Set<string>();
+  // A line that starts with a time or is one of the activities is part of the plan, not its title.
+  if (/^\s*(?:\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)\b|\d{1,2}:\d{2}|(?:early |late )?(?:morning|afternoon|evening|night|noon)\b)/i.test(head)) head = "";
   return { name: head.replace(/\bitinerary\b/i, "trip").slice(0, 80), dated: !!first, first, last, days, places, items: items.filter(i => { const k = i.day + i.text.toLowerCase(); if (same.has(k) || i.day < 1 || i.day > 35) return false; same.add(k); return true; }) };
 }
 type Town = { name: string; region: string; country: string; lat: number; lon: number; elevation: number | null; pop?: number };

@@ -34,7 +34,7 @@ The recogniser was trained with the scripts in `tools/types`. Weak spots in the 
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 133 of 133 pass |
+| Unit tests | 134 of 134 pass |
 | Browser tests in Edge, production build | 84 of 84 pass in the last full run, including the ones with a real photo of a person |
 | Types and lint | No errors |
 | Move to a second database (`npm run test:move`) | Passes. Two accounts, their pieces, pictures and outfits arrive identical, passwords still work, and deleted data does not return. Run between two local test databases, not yet against Neon |
