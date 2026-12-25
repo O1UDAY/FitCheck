@@ -28,6 +28,7 @@ export async function getItem(userId: string, id: string) { const r = await one<
 export async function ownItems(userId: string, ids: string[]) { const r = await q<Item>("select * from items where user_id=$1 and id=any($2::uuid[])", [userId, ids]); if (r.length !== new Set(ids).size) throw notFound("One of those pieces"); return r; }
 export async function deleteItem(userId: string, id: string) {
   const i = await getItem(userId, id);
+  const looks = await q<{ file_id: string }>("select file_id from looks where user_id=$1 and $2=any(item_ids)", [userId, id]);
   await q("delete from items where user_id=$1 and id=$2", [userId, id]);
-  await dropFiles(userId, [i.original_file, i.cutout_file, i.model_file]);
+  await dropFiles(userId, [i.original_file, i.cutout_file, i.model_file, ...looks.map(l => l.file_id)]);
 }

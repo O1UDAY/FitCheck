@@ -4,12 +4,15 @@ import { useState } from "react";
 import { api, nice, useApi } from "@/lib/client";
 import { RULES, type Overrides } from "@/lib/style/rules";
 import type { Plan, TripInput } from "@/lib/trips/types";
+import type { Item } from "@/lib/items";
 import type { Me } from "./account";
+import { Ideas } from "./ideas";
 import { Empty, Problem, Skeletons, toast } from "./ui";
 export function Trips() {
-  const { data, error, mutate } = useApi<{ trips: { id: string; name: string; status: Plan["status"] | null; totals: Plan["totals"] | null; input: TripInput }[] }>("trips");
+  const { data, error, mutate } = useApi<{ trips: { id: string; name: string; status: Plan["status"] | null; totals: Plan["totals"] | null; input: TripInput }[] }>("trips"), items = useApi<{ items: Item[] }>("items").data?.items ?? [];
   return <div className="page"><div className="head"><h1>Trips</h1><div className="flex gap-5 items-center"><Link className="lnk" href="/trips/rules">Packing rules</Link><Link className="btn line" href="/trips/new#itinerary">Upload itinerary</Link><Link className="btn" href="/trips/new">Plan a trip</Link></div></div>
     {error ? <Problem error={error} retry={() => mutate()} /> : !data ? <Skeletons n={4} h={170} /> : !data.trips.length ? <Empty title="Where to next?" text="Say where, when and what you will do. You get an outfit for every activity and the smallest bag that covers them, from clothes you own. Already have an itinerary? Upload it from the button above and the outfits are picked for you."><Link className="btn" href="/trips/new">Plan a trip</Link></Empty> : <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">{data.trips.map(t => <li key={t.id}><Link href={`/trips/${t.id}`} className="grid sm:grid-cols-[1.2fr_1fr_1fr] gap-x-8 gap-y-1 py-6 items-baseline hover:bg-[var(--panel)] px-2"><h2>{t.name}</h2><span>{nice(t.input.stops[0].from)} to {nice(t.input.stops.at(-1)!.to)}</span><span className="mid">{!t.status ? "Outfits not picked yet" : t.status === "conflict" ? "Needs a decision" : `${(t.totals!.packedG / 1000).toFixed(1)} kg in ${t.totals!.pieces} pieces`}</span></Link></li>)}</ul>}
+    {data && !data.trips.length && <Ideas items={items} title="Outfits you could pack" act="sightseeing" />}
     <p className="mid text-sm mt-10">Weather data by <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a>, licensed under CC BY 4.0. Outfits and packing are worked out with fixed rules and an optimiser. No AI is involved.</p></div>;
 }
 export function Rules() { const { data, error, mutate } = useApi<Me>("profile"); if (error) return <div className="page"><Problem error={error} retry={() => mutate()} /></div>; if (!data) return <div className="page"><Skeletons n={6} h={110} /></div>; return <RulesForm start={data.profile.rules} done={() => mutate()} />; }
