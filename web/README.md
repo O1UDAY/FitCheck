@@ -53,6 +53,8 @@ The site can show outfits as photos of a real person. They are made by a free pr
 3. Put a full-body photo you may use, in 2:3 format, in `people\person.png`. `relaxed.png` and `pocket.png` are optional extra poses.
 4. Start `tools\photos\start.cmd` and leave it open. On the site, turn on Account, Real photos.
 
+The body reader (FASHN human parser) carries the NVIDIA SegFormer licence, which allows non-commercial use only. Replace it before using the photos for a business.
+
 The program answers only this computer and only the wardrobe site. For another address, set `PHOTO_MAKER_SITES`. Finished photos are stored in your account, so they also show on a phone while the computer is off.
 
 ## Checks
