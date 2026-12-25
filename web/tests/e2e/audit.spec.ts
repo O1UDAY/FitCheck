@@ -8,7 +8,10 @@ test("a trip can still be edited after a must-carry piece is deleted", async ({ 
   expect((await page.request.put(`/api/trips/${t.id}`, { headers: O, data: { ...input, mustCarry: ["00000000-0000-4000-8000-000000000000"], exclude: [] } })).status()).toBe(404);
 });
 test("a slow plan never overwrites a newer edit", async ({ page }) => {
-  await join(page.request); const long = tripInput({}, 6), t = await makeTrip(page, long), slow = page.request.post(`/api/trips/${t.id}/plan`, { headers: O, data: {} }); await page.waitForTimeout(150);
+  await join(page.request); const long = tripInput({}, 6); let t = await makeTrip(page, long), slow!: Promise<import("@playwright/test").APIResponse>, over = true;
+  // On a quick computer the plan can be ready before the edit is sent. Then nothing was tested, so it is tried again with less waiting.
+  for (const wait of [150, 60, 20, 0]) { over = false; slow = page.request.post(`/api/trips/${t.id}/plan`, { headers: O, data: { fresh: true } }); void slow.then(() => { over = true; }); await page.waitForTimeout(wait); if (!over) break; t = await makeTrip(page, long); }
+  expect(over, "the edit has to arrive while the plan is being made").toBe(false);
   const short = { ...long, occasions: (long.occasions as { id: string }[]).slice(0, 2) }; expect((await page.request.put(`/api/trips/${t.id}`, { headers: O, data: short })).ok()).toBe(true); expect((await slow).ok()).toBe(true);
   const trip = (await (await page.request.get(`/api/trips/${t.id}`)).json()).trip; expect(trip.input.occasions).toHaveLength(2); expect(trip.plan).toBeTruthy(); expect(trip.plan.chosen.map((c: { occasion: string }) => c.occasion).sort()).toEqual((short.occasions).map(o => o.id).sort());
 });

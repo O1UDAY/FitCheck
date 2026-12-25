@@ -27,6 +27,7 @@ The recogniser was trained with the scripts in `tools/types`. Weak spots in the 
 | Garments on the 3D body were paler than their photo | The studio lamps lit a photo that already has its own light | Brightness is corrected. Example: grey trousers 143 in the photo, 176 before, 148 now. A pink sweater is still slightly paler than its photo |
 | A sleeve crease looked like a tear on the chest | Sleeves that lie flat against the body were counted as body, and the crease was printed twice | The body is found from the hem below the cuffs, and the crease is softened. Patterned cloth is left alone |
 | A T-shirt photographed on a person could not be cut out | The new straightening step expected a sleeve below the armpit | It skips what is not there, and a failure in this step keeps the plain cutout |
+| A wardrobe with jumpers but no T-shirt or shirt got no outfits at all, in Style advice and in Trips | Only a T-shirt, shirt or polo counted as a first layer | With fewer than three clean T-shirts and shirts, a sweater, sweatshirt or hoodie is also worn as the only top, for at most two days between washes. Formal events still need a shirt |
 | Dark green was named black | The limit for black ignored the tint | Dark green keeps its name |
 | Home was nearly empty until shoes were added | Only full outfits were drawn | It shows what is there and names what is missing |
 
@@ -34,7 +35,7 @@ The recogniser was trained with the scripts in `tools/types`. Weak spots in the 
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 134 of 134 pass |
+| Unit tests | 136 of 136 pass |
 | Browser tests in Edge, production build | 84 of 84 pass in the last full run, including the ones with a real photo of a person |
 | Types and lint | No errors |
 | Move to a second database (`npm run test:move`) | Passes. Two accounts, their pieces, pictures and outfits arrive identical, passwords still work, and deleted data does not return. Run between two local test databases, not yet against Neon |

@@ -1,4 +1,4 @@
-import { slotOf, traits, type Item, type Slot } from "../items";
+import { isPullover, slotOf, topOf, traits, type Item, type Slot } from "../items";
 import { family, paletteScore } from "./colour";
 import { applies, RULES, withOverrides, type Facts, type Match, type Overrides, type Rule } from "./rules";
 
@@ -12,6 +12,8 @@ type T = { item: Item } & ReturnType<typeof traits>;
 
 const IS: Record<Item["laundry"], string> = { clean: "clean", dirty: "dirty", washing: "in the wash", away: "not with you" };
 const CORE: Slot[] = ["base", "shirt", "mid", "outer", "bottom", "shoes"];
+/** Below this many clean T-shirts and shirts, pullovers count as tops of their own. */
+const FEW_TOPS = 3;
 const fits = (t: T, m: Match) => t.slot === m.slot && (m.waterproof === undefined || t.waterproof === m.waterproof) && (m.windproof === undefined || t.windproof === m.windproof) && (m.minWarmth === undefined || t.warmth >= m.minWarmth) && (!m.activity || t.item.activities.includes(m.activity)) && (!m.types || m.types.includes(t.item.subcategory));
 function meets(r: Rule, set: T[]) {
   const q = r.require;
@@ -87,10 +89,12 @@ export function generate(items: Item[], need: Need, { limit = 40, wide = false, 
   const solo = (t: T) => (t.item.activities.includes(need.activity) ? 3 : 0) + (t.item.style_tags.some(s => styles.has(s)) ? 2 : 0) + (liked.has(family(t.item.colour)) ? 1 : 0) + (t.item.favourite ? 1 : 0) - off(t) * 3 + (rules.some(r => r.require.any?.some(m => fits(t, m))) ? 4 : 0) - (feels != null && feels > 20 ? t.warmth : 0) - (feels != null && feels < 8 && t.slot !== "bottom" ? -t.warmth * 0.6 : 0);
   const N = wide ? 24 : 9;
   const pool = (s: Slot[]) => (fixed.some(t => s.includes(t.slot)) ? fixed : all).filter(t => s.includes(t.slot)).map(t => [solo(t), t] as const).sort((a, b) => b[0] - a[0] || a[1].item.id.localeCompare(b[1].item.id)).slice(0, N).map(x => x[1]);
-  const inner = pool(["base", "shirt"]), mids = pool(["mid"]), outers = pool(["outer"]), bottoms = pool(["bottom"]), shoes = pool(["shoes"]);
+  const under = pool(["base", "shirt"]), mids = pool(["mid"]), outers = pool(["outer"]), bottoms = pool(["bottom"]), shoes = pool(["shoes"]);
+  // With few T-shirts and shirts, a jumper is also worn as the only top. Otherwise it stays a layer.
+  const inner = under.length < FEW_TOPS && !fixed.some(t => ["base", "shirt"].includes(t.slot)) ? [...under, ...mids.filter(t => isPullover(t.item))] : under;
   const gaps: Gap[] = [];
   const lack = (rule: string, l: string, missing: string) => gaps.push({ rule, label: l, why: "Every outfit needs one.", missing });
-  if (!inner.length) lack("have-top", "A top", "a clean T-shirt, shirt or polo");
+  if (!inner.length) lack("have-top", "A top", "a clean T-shirt, shirt or jumper");
   const barred = hard.find(r => r.require.none?.length && clean.some(t => t.slot === "bottom"));
   if (!bottoms.length && barred) gaps.push({ rule: barred.id, label: barred.label, why: barred.why, missing: barred.missing });
   else if (!bottoms.length) lack("have-bottom", "A bottom", "clean trousers, jeans or shorts");
@@ -109,7 +113,7 @@ export function generate(items: Item[], need: Need, { limit = 40, wide = false, 
 
   // Layer the upper body first and keep the most promising stacks.
   const stacks: { set: T[]; rank: number }[] = [];
-  for (const i of inner) for (const m of fixed.some(t => t.slot === "mid") ? mids : [null, ...mids]) for (const o of fixed.some(t => t.slot === "outer") ? outers : [null, ...outers]) {
+  for (const i of inner) for (const m of i.slot === "mid" ? [null] : fixed.some(t => t.slot === "mid") ? mids : [null, ...mids]) for (const o of fixed.some(t => t.slot === "outer") ? outers : [null, ...outers]) {
     if (m && i.slot === "shirt" && ["Hoodie", "Sweatshirt"].includes(m.item.subcategory)) continue;
     const set = [i, m, o].filter(Boolean) as T[], w = set.reduce((s, t) => s + t.warmth, 0) + 2;
     // Accessories can add at most about 9 points, so stacks far below the range can be dropped.
@@ -133,9 +137,8 @@ export function generate(items: Item[], need: Need, { limit = 40, wide = false, 
 }
 /** Keeps strong outfits without letting one top or one pair of trousers fill the list. The solver needs real alternatives. */
 function diverse(list: Candidate[], limit: number, items: Item[]) {
-  const slot = new Map(items.map(i => [i.id, slotOf(i)])), out: Candidate[] = [], taken = new Set<string>(), pairs = new Set<string>();
-  const part = (c: Candidate, s: Slot[]) => c.ids.find(i => s.includes(slot.get(i)!)) ?? "";
-  for (const c of list) { const k = part(c, ["base", "shirt"]) + part(c, ["bottom"]); if (!pairs.has(k) && out.length < limit * 0.6) { pairs.add(k); out.push(c); taken.add(c.key); } }
+  const by = new Map(items.map(i => [i.id, i])), out: Candidate[] = [], taken = new Set<string>(), pairs = new Set<string>();
+  for (const c of list) { const on = c.ids.map(i => by.get(i)!), k = `${topOf(on)?.id}|${on.find(i => slotOf(i) === "bottom")?.id}`; if (!pairs.has(k) && out.length < limit * 0.6) { pairs.add(k); out.push(c); taken.add(c.key); } }
   const light = [...list].sort((a, b) => a.ids.length - b.ids.length || b.score - a.score);
   for (let i = 0; out.length < Math.min(limit, list.length) && i < list.length; i++) for (const c of [list[i], light[i]]) if (!taken.has(c.key) && out.length < limit) { taken.add(c.key); out.push(c); }
   return out.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));

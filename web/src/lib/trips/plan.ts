@@ -1,4 +1,4 @@
-import { slotOf, traits, TYPES, type Item, type Slot } from "../items";
+import { slotOf, topOf, traits, TYPES, type Item, type Slot } from "../items";
 import { paletteScore } from "../style/colour";
 import { RULES, type Overrides } from "../style/rules";
 import { generate, isEssential, judge, signature, wants, type Candidate, type Gap, type Need } from "../style/score";
@@ -59,7 +59,7 @@ function alternative(a: Ask, o: Occasion, chosen: Candidate, packed: Item[]) {
 const CORE: Slot[] = ["base", "shirt", "mid", "outer", "bottom", "shoes"];
 /** Up to three clearly different outfits. Those already in the bag come first, then ones that add something to it. */
 export function alternatives(chosen: Candidate, inBag: Candidate[], wider: Candidate[], items: Item[], packed: Set<string>, max = 3): Option[] {
-  const by = new Map(items.map(i => [i.id, i])), core = (c: Candidate) => c.ids.filter(id => by.has(id) && CORE.includes(slotOf(by.get(id)!))).sort(), pair = (c: Candidate) => core(c).filter(id => ["base", "shirt", "bottom"].includes(slotOf(by.get(id)!))).join("|"), all = (c: Candidate) => core(c).join("|");
+  const by = new Map(items.map(i => [i.id, i])), core = (c: Candidate) => c.ids.filter(id => by.has(id) && CORE.includes(slotOf(by.get(id)!))).sort(), pair = (c: Candidate) => { const on = core(c).map(id => by.get(id)!); return [topOf(on)?.id, on.find(i => slotOf(i) === "bottom")?.id].join("|"); }, all = (c: Candidate) => core(c).join("|");
   const out: Option[] = [], cores = new Set([all(chosen)]), pairs = new Set([pair(chosen)]);
   const take = (list: Candidate[], strict: boolean, limit: number) => { for (const c of list) { if (out.length >= limit) return; if (cores.has(all(c)) || (strict && pairs.has(pair(c)))) continue; cores.add(all(c)); pairs.add(pair(c)); const adds = c.ids.filter(id => !packed.has(id)); out.push({ ...c, adds, addsG: adds.reduce((s, id) => s + traits(by.get(id)!).weight, 0) }); } };
   take(inBag, true, Math.max(1, max - 1)); take(wider, true, max); take(inBag, false, max); take(wider, false, max);
@@ -136,7 +136,8 @@ async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []):
   const fixedG = extraG + basics.reduce((s, b) => s + b.g * (b.name === "Sleepwear" ? b.qty : b.qty - 1), 0), fixedL = extraL + basics.reduce((s, b) => s + b.l * (b.name === "Sleepwear" ? b.qty : b.qty - 1), 0);
   const model = (o: typeof opt, relax?: ModelInput["relax"]): ModelInput => {
     const ids = new Set([...o.flatMap(x => x.options.flatMap(c => c.ids)), ...trip.mustCarry]);
-    return { occasions: o, dates: days, laundryEvery: trip.laundryEvery, mode: trip.mode, maxG: trip.bag.maxKg * 1000, maxL: trip.bag.litres, fixedG, fixedL, mustCarry: trip.mustCarry, relax, items: items.filter(i => ids.has(i.id)).map(i => { const t = traits(i); return { id: i.id, g: t.weight, l: t.volume, qty: i.quantity, rewear: t.rewear, skin: t.slot === "base" || t.slot === "shirt" }; }) };
+    const alone = new Set(o.flatMap(x => x.options.flatMap(c => { const t = topOf(c.ids.map(id => items.find(i => i.id === id)!).filter(Boolean)); return t ? [t.id] : []; })));
+    return { occasions: o, dates: days, laundryEvery: trip.laundryEvery, mode: trip.mode, maxG: trip.bag.maxKg * 1000, maxL: trip.bag.litres, fixedG, fixedL, mustCarry: trip.mustCarry, relax, items: items.filter(i => ids.has(i.id)).map(i => { const t = traits(i); return { id: i.id, g: t.weight, l: t.volume, qty: i.quantity, rewear: t.slot === "mid" && alone.has(i.id) ? Math.min(2, t.rewear) : t.rewear /* against the skin it needs a wash sooner */, skin: t.slot === "base" || t.slot === "shirt" || alone.has(i.id) }; }) };
   };
   /** One change that covers both limits. The value holds litres and kilos. */
   const bigger = (g: number, l: number): Conflict["fix"][number] => { const L = Math.ceil(trip.bag.litres + Math.max(0, l)), K = Math.ceil(trip.bag.maxKg * 10 + Math.max(0, g) / 100) / 10; return { label: `Use a ${L} litre bag that may hold ${K} kg`, patch: "bag", value: `${L}|${K}` }; };

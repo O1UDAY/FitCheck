@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dominant, family, pairScore } from "@/lib/style/colour";
 import { applies, RULES, withOverrides } from "@/lib/style/rules";
 import { generate } from "@/lib/style/score";
-import { traits, type Item } from "@/lib/items";
+import { topOf, traits, type Item } from "@/lib/items";
 import { makePlan, needFor } from "@/lib/trips/plan";
 import { conditions, dates, fromClimate, fromForecast, unavailable } from "@/lib/trips/weather";
 import { day, item, solve, trip, wardrobe } from "./kit";
@@ -32,7 +32,8 @@ describe("weather", () => {
 describe("outfits", () => {
   const w = wardrobe();
   const need = (act: string, hi: number, lo: number, o = {}) => { const d = D(1), t = trip(d, [act]); return needFor({ trip: t, items: w, weather: [day(d[0], hi, lo, o)] }, t.occasions[0]); };
-  it("always has a top, a bottom and shoes", () => { for (const c of generate(w, need("sightseeing", 17, 10)).outfits) { const s = c.ids.map(id => traits(w.find(i => i.id === id)!).slot); expect(s.filter(x => x === "bottom")).toHaveLength(1); expect(s.filter(x => x === "shoes")).toHaveLength(1); expect(s.some(x => x === "base" || x === "shirt")).toBe(true); } });
+  it("always has a top, a bottom and shoes", () => { for (const c of generate(w, need("sightseeing", 17, 10)).outfits) { const s = c.ids.map(id => traits(w.find(i => i.id === id)!).slot); expect(s.filter(x => x === "bottom")).toHaveLength(1); expect(s.filter(x => x === "shoes")).toHaveLength(1); expect(topOf(c.ids.map(id => w.find(i => i.id === id)!))).toBeDefined(); } });
+  it("plans a trip from three jumpers, one pair of jeans and one pair of shoes", async () => { const own = [["a", "Sweater"], ["b", "Sweater"], ["c", "Sweatshirt"]].map(([id, subcategory]) => item({ id, name: id, category: "tops", subcategory })).concat(item({ id: "j", name: "Jeans", category: "bottoms", subcategory: "Baggy jeans" }), item({ id: "s", name: "Shoes", category: "footwear", subcategory: "Sneakers" })), d = D(5), p = await makePlan({ trip: trip(d, ["sightseeing"]), items: own, weather: d.map(x => day(x, 20, 10)) }, solve); expect(p.chosen.length).toBeGreaterThan(0); expect(p.gaps.map(g => g.rule)).not.toContain("have-top"); for (const c of p.chosen) expect(topOf(c.outfit.ids.map(id => own.find(i => i.id === id)!))).toBeDefined(); expect(p.chosen).toHaveLength(5); for (const k of ["a", "b", "c"]) expect(p.chosen.filter(c => c.outfit.ids.includes(k)).length, k).toBeLessThanOrEqual(2); });
   it("dresses formally for a formal event", () => { for (const c of generate(w, need("formal event", 17, 10)).outfits) { expect(c.ids).toContain("trousers"); expect(c.ids).toContain("loafers"); expect(c.ids).toContain("shirt"); } });
   it("wears boots for hiking", () => { const r = generate(w, need("hiking", 12, 4)); expect(r.outfits.length).toBeGreaterThan(0); for (const c of r.outfits) expect(c.ids).toContain("boots"); });
   it("reaches the needed warmth in the cold", () => { const r = generate(w, need("sightseeing", 2, -6)); expect(r.outfits.length).toBeGreaterThan(0); expect(Math.min(...r.outfits.map(c => c.warmth))).toBeGreaterThanOrEqual(8.5); });

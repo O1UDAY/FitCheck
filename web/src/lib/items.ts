@@ -30,6 +30,10 @@ export const TYPES: Record<Category, Record<string, Def>> = {
 };
 const FALLBACK: Record<Category, Def> = { tops: TYPES.tops["T-shirt"], bottoms: TYPES.bottoms.Trousers, footwear: TYPES.footwear.Sneakers, accessories: TYPES.accessories.Belt, basics: TYPES.basics.Socks };
 export const typeOf = (i: Pick<Item, "category" | "subcategory">) => TYPES[i.category]?.[i.subcategory] ?? FALLBACK[i.category];
+/** Pulled over the head and closed, so it can also be worn with nothing visible under it. */
+export const isPullover = (i: Pick<Item, "subcategory">) => ["Sweater", "Sweatshirt", "Hoodie"].includes(i.subcategory);
+/** The piece that makes an outfit's top: a T-shirt or shirt, or else a pullover worn on its own. */
+export const topOf = (on: Item[]) => on.find(i => ["base", "shirt"].includes(slotOf(i))) ?? on.find(isPullover);
 export const slotOf = (i: Pick<Item, "category" | "subcategory">) => typeOf(i).slot;
 
 /** Fills missing details with typical values for the garment type and says which ones are estimates. */
