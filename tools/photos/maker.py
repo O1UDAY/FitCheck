@@ -4,7 +4,7 @@ Start:  start.cmd            (or: python maker.py FOLDER, where FOLDER holds cod
 It listens on 127.0.0.1, so no other computer can reach it, and answers only the wardrobe site.
 AI: FASHN VTON 1.5 (Apache 2.0). It makes tops and bottoms; shoes only take the colour that is asked for.
 """
-import email.parser, email.policy, gc, io, json, os, sys, threading, time
+import copy, email.parser, email.policy, gc, io, json, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOME = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PHOTO_MAKER_HOME", "D:/Wardrobe-ai"))
@@ -13,33 +13,61 @@ PORT, STEPS, MAX = int(os.environ.get("PHOTO_MAKER_PORT", "7861")), int(os.envir
 os.environ.setdefault("HF_HOME", os.path.join(HOME, "hf"))
 sys.path.insert(0, os.path.join(HOME, "code", "fashn-vton-1.5-main", "src"))
 
-import numpy as np, torch
+import cv2, numpy as np, torch
 import onnxruntime as ort
 from PIL import Image, ImageFilter
 from fashn_human_parser import FashnHumanParser, LABELS_TO_IDS
 from fashn_vton.dwpose import DWposeDetector
 from fashn_vton.pipeline import TryOnPipeline
+from fashn_vton.tryon_mmdit import TryOnModel
+from safetensors.torch import load_file
 
 Image.MAX_IMAGE_PIXELS = 60_000_000
 
 
+def one_at_a_time(m, x, *a, **k):
+    """The model compares a picture with and without the garment. Doing one after the other halves the memory, with the same result."""
+    n, on = x.shape[0], {i: v for i, v in k.items() if v is not None}
+    c, u = (m.forward(x, *a, **on, mask=torch.full((n,), f, device=x.device, dtype=torch.bool))["x"] for f in (True, False)); return {"v_c": c, "v_u": u}
+
+
 class Maker(TryOnPipeline):
     """The pose and body readers stay on the processor, so a 4 GB graphics card has room for the picture itself."""
-    def _setup_pose_model(self): self.pose_model = DWposeDetector(checkpoints_dir=os.path.join(self.weights_dir, "dwpose"), device="cpu")
-    def _setup_hp_model(self): self.hp_model = FashnHumanParser(device="cpu")
+    def _setup_tryon_model(self):
+        # Read into ordinary memory first. Reading straight onto the card needs room for the weights twice.
+        m = TryOnModel().to(torch.bfloat16); m.load_state_dict(load_file(os.path.join(self.weights_dir, "model.safetensors"))); gc.collect()
+        self.tryon_model = m.to(self.device).eval(); torch.cuda.empty_cache(); m.forward_for_cfg = lambda *a, **k: one_at_a_time(m, *a, **k)
+    def _setup_pose_model(self):
+        seen = {}  # The same few people come back all the time, so their pose is read once.
+        def pose(bgr):
+            k = hash(bgr.tobytes())
+            if k not in seen:
+                if len(seen) > 20: seen.clear()
+                seen[k] = DWposeDetector(checkpoints_dir=os.path.join(self.weights_dir, "dwpose"), device="cpu")(bgr); gc.collect()
+            return copy.deepcopy(seen[k])
+        self.pose_model = pose
+    def _setup_hp_model(self): self.hp_model = FashnHumanParser(model_id=os.path.join(HOME, "weights", "parser"), device="cpu")
 
 
-maker, person, matte, bottoms, lock = None, None, None, {}, threading.Lock()
-TALL, FRAME = 1500, (.21, .02, .79, .98)  # Height of a finished photo, and the part of the scene that is kept.
+maker, people, bottoms, lock = None, {}, {}, threading.Lock()
+TALL = 1500  # Height of a finished photo.
+# Each pose: its picture, and the part of the scene that is kept.
+POSES = {"Front": ("person.png", (.21, .02, .79, .98)), "Relaxed": ("relaxed.png", (.21, .02, .79, .98)), "Close": ("pocket.png", (.12, .02, .88, 1))}
 
 
 def cutout(img):
-    """How much of each pixel is the person, from 0 to 1. AI: BiRefNet lite (MIT)."""
-    n = matte.get_inputs()[0]; x = np.asarray(img.resize((1024, 1024), Image.LANCZOS)).astype(np.float32) / 255
-    x = ((x - [.485, .456, .406]) / [.229, .224, .225]).transpose(2, 0, 1)[None].astype(np.float16 if "16" in n.type else np.float32)
-    y = np.asarray(matte.run(None, {n.name: x})[-1]).astype(np.float32).squeeze()
-    if y.min() < -.01 or y.max() > 1.01: y = 1 / (1 + np.exp(-y))
-    return np.asarray(Image.fromarray(np.uint8(np.clip(y, 0, 1) * 255)).resize(img.size, Image.LANCZOS)).astype(np.float32) / 255
+    """How much of each pixel is the person, from 0 to 1. The body reader finds the person, and the picture itself draws the exact edge."""
+    a = np.asarray(img).astype(np.float32) / 255; h, w = a.shape[:2]; k = max(1, round(h / 100))
+    m = (maker.hp_model.predict(np.asarray(img)) > 0).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m); big = st[1:, 4].max() if n > 1 else 0
+    m = np.isin(lab, [i for i in range(1, n) if st[i, 4] > big * .02]).astype(np.float32); m = cv2.GaussianBlur(m, (0, 0), k * .35)
+    # A guided filter: the soft mask follows the edges of the photo, in every colour.
+    box = lambda x: cv2.boxFilter(x, -1, (2 * k + 1, 2 * k + 1)); mm, mI = box(m), box(a); eps = 2e-4
+    cov = np.stack([box(a[..., c] * m) - mI[..., c] * mm for c in range(3)], -1); S = np.empty((h, w, 3, 3), np.float32)
+    for x in range(3):
+        for y in range(x, 3): S[..., x, y] = S[..., y, x] = box(a[..., x] * a[..., y]) - mI[..., x] * mI[..., y] + (eps if x == y else 0)
+    q = np.linalg.solve(S, cov[..., None])[..., 0].astype(np.float32); r = box(mm - (q * mI).sum(-1)) + (box(q) * a).sum(-1)
+    inside, near = cv2.erode(m, np.ones((k, k))), cv2.dilate(m, np.ones((k, k))); return np.clip(np.maximum(r, inside) * np.clip(near * 1.5, 0, 1), 0, 1)
 
 
 def restore(out, was):
@@ -53,10 +81,10 @@ def restore(out, was):
     m = m * np.clip((40 - near) / 20, 0, 1); return a * (1 - m) + b * m
 
 
-def finish(out):
+def finish(out, pose):
     """The model without the background, framed the same way every time."""
-    size = (round(TALL * person.width / person.height), TALL); a = restore(out, person.resize(size, Image.LANCZOS))
-    k = cutout(Image.fromarray(np.uint8(a))); k = np.clip((k - .06) / .88, 0, 1)[..., None]
+    person, FRAME = people[pose], POSES[pose][1]; size = (round(TALL * person.width / person.height), TALL); a = restore(out, person.resize(size, Image.LANCZOS))
+    k = cutout(Image.fromarray(np.uint8(a))); k = np.clip((k - .3) / .6, 0, 1)[..., None]
     # The pale studio wall shows through half-covered edge pixels. Take it out again, or a light rim stays.
     wall = np.median(a[:60].reshape(-1, 3), 0); a = np.where(k > .02, np.clip((a - wall * (1 - k)) / np.maximum(k, .02), 0, 255), a)
     img = Image.fromarray(np.uint8(np.concatenate([a, k * 255], -1)), "RGBA"); w, h = size
@@ -74,14 +102,14 @@ def shoes(img, colour):
     return Image.fromarray(np.uint8(np.clip(a * (1 - m) + want * (.45 + .55 * shade) * m, 0, 1) * 255))
 
 
-def dress(top, bottom, colour, who=None):
+def dress(top, bottom, colour, who=None, pose="Front"):
     t0 = time.time()
     with lock:
-        me = open_image(who) if who else person
+        me = open_image(who) if who else people[pose]
         if who: me.thumbnail((1600, 1600), Image.LANCZOS)
         out = me
         if bottom:
-            key = hash((who, bottom))
+            key = hash((who or pose, bottom))
             if key not in bottoms:
                 if len(bottoms) > 12: bottoms.clear()
                 # The same trousers under another top need only one pass.
@@ -89,7 +117,7 @@ def dress(top, bottom, colour, who=None):
             out = bottoms[key]
         if top: out = run(out, open_image(top), "tops")
         if colour: out = shoes(out, colour)
-        out = Image.fromarray(np.uint8(restore(out, me))) if who else finish(out)
+        out = Image.fromarray(np.uint8(restore(out, me))) if who else finish(out, pose)
     print(f"Photo made in {time.time() - t0:.0f} s", flush=True); b = io.BytesIO(); out.save(b, "WEBP", quality=92); return b.getvalue()
 
 
@@ -121,9 +149,10 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             if self.path != "/dress" or not 0 < n <= MAX: self.close_connection = True; return self.answer(400, {"error": "The request was not understood."})
             m = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + self.rfile.read(n))
-            f = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True) for p in m.iter_parts()}; c = (f.get("shoes") or b"").decode()
+            f = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True) for p in m.iter_parts()}; c, pose = (f.get("shoes") or b"").decode(), (f.get("pose") or b"Front").decode()
             if not (f.get("top") or f.get("bottom")) or (c and not (len(c) == 7 and c[0] == "#" and all(x in "0123456789abcdefABCDEF" for x in c[1:]))): return self.answer(400, {"error": "A photo needs a top or a bottom."})
-            self.answer(200, dress(f.get("top"), f.get("bottom"), c, f.get("person")), "image/webp")
+            if pose not in people: return self.answer(400, {"error": "The photo maker does not know this pose."})
+            self.answer(200, dress(f.get("top"), f.get("bottom"), c, f.get("person"), pose), "image/webp")
         except torch.cuda.OutOfMemoryError: torch.cuda.empty_cache(); self.answer(507, {"error": "The graphics card is out of memory. Close games or other heavy programs and try again."})
         except (ConnectionError, BrokenPipeError): pass
         except Exception as e: print("Failed:", repr(e), flush=True); self.answer(500, {"error": "This photo could not be made."})
@@ -131,6 +160,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     if not torch.cuda.is_available(): print("No NVIDIA graphics card was found. Photos will take many minutes each.")
-    matte = ort.InferenceSession(os.path.join(HOME, "weights", "birefnet_lite_fp16.onnx"), providers=["CPUExecutionProvider"])
-    maker = Maker(weights_dir=os.path.join(HOME, "weights")); person = Image.open(os.path.join(HOME, "people", "person.png")).convert("RGB")
+    ort.set_default_logger_severity(3)
+    maker = Maker(weights_dir=os.path.join(HOME, "weights")); people = {k: Image.open(p).convert("RGB") for k, (n, _) in POSES.items() if os.path.exists(p := os.path.join(HOME, "people", n))}
     print(f"Ready. Keep this window open while you want new photos. ({PORT})", flush=True); ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -1,5 +1,19 @@
 # Test report
 
+## Outfits on a real person, 25 December 2026
+
+| Fault | Cause | Fix |
+| --- | --- | --- |
+| One step of the photo AI took over a minute | It needed 3.9 GB and overflowed a 4 GB graphics card | The two passes run one after the other: 2.9 GB, about 4.6 seconds a step |
+| The first finished photo was lost | The separate cut-out AI ran out of ordinary memory | The body reader finds the person and a filter follows the edges of the photo. No second AI is loaded |
+| A thin pale rim around the person | Soft edges reached too far out | The edge is tighter |
+| Trips and Lookbooks were mostly blank without entries | Nothing to show | They suggest outfits from the wardrobe |
+
+Seen with the real AI in the Front pose: pink sweater and washed black jeans. Face, hair and hands stay those of the original photo. The sleeve cuffs fold a little.
+
+Checks for this round, run on battery power: types and lint clean, 141 of 141 unit tests pass. The full browser suite of 86 tests was not finished, because the battery would not have lasted. Run instead: all 8 photo and mixer tests, the 25 tests of wardrobe, fitting room, account and full journeys, and 3 tests that had timed out while the laptop was overloaded. The first group and the last 3 passed. In the second group these ran out of time on a laptop slowed down by battery power: garment photos in the fitting room, journey 3, several uploads at once, a lost connection, and one page change on a phone screen. No wrong result was seen, but they need a rerun on mains power. Not rerun in this round: 3D studio, itinerary, trips, own clothes and most of the audit tests.
+
+
 ## Own clothes only, real garment photos and the improvement list, 25 December 2026
 
 ### What changed and how it was measured

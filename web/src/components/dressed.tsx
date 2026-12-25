@@ -4,11 +4,17 @@ import { imageOf, slotOf, type Item } from "@/lib/items";
 import { Z } from "@/lib/figure";
 import { chosen, parts } from "@/lib/body/chosen";
 import { canShow, wear } from "@/lib/body/wear";
-import { useLook } from "@/lib/photos";
+import { addLook, choosePose, useLook } from "@/lib/photos";
+import { lookOf } from "@/lib/looks";
+import { Pick, toast } from "./ui";
+/** Adds a photo from this phone or computer as the photo of the outfit, or replaces the one there is. */
+export function AddPhoto({ items }: { items: Item[] }) { const { src } = useLook(items), [busy, setBusy] = useState(false); return lookOf(items) ? <label className="lnk cursor-pointer focus-within:outline-2 outline-[var(--accent)] outline-offset-4">{busy ? "Adding the photo" : src ? "Change photo" : "Add photo"}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy(true); try { await addLook(items, f); toast("Photo added to this outfit."); } catch (x) { toast(x); } setBusy(false); }} /></label> : null; }
+/** Lets you see the same outfit in another pose, when there is more than one photo to choose from. */
+export function Poses({ items, photo }: { items: Item[]; photo?: boolean }) { const { poses, pose } = useLook(items, photo); return poses.length > 1 ? <Pick label="Pose" all={poses} value={pose} onChange={choosePose} /> : null; }
 /** An outfit on a real person when a photo of it was made, and on the studio figure until then. */
 export function Dressed(p: { items: Item[]; className?: string; onPick?: (i: Item) => void; /** Have the photo made when it is missing. */ photo?: boolean }) {
   const { src, making, error, loading } = useLook(p.items, p.photo);
-  if (src) return <div className={`relative dressed photo ${p.className ?? ""}`} role="img" aria-label={`Person wearing ${p.items.map(i => i.name).join(", ")}`}><img key={src} src={src} alt="" className="look" /></div>;
+  if (src) return <div className={`relative dressed photo ${p.className ?? ""}`} role="img" aria-label={`Person wearing ${p.items.map(i => i.name).join(", ")}`}><img key={src} src={src} alt="" className="look" />{making && <p role="status" className="note">Making this pose</p>}</div>;
   // Wait for the list of photos before drawing in 3D, which is slow and would only flash by.
   if (loading) return <div className={`relative dressed ${p.className ?? ""}`} style={{ aspectRatio: "700/1740" }} />;
   if (!p.photo || !(making || error)) return <Figure {...p} />;

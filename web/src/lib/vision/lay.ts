@@ -7,7 +7,7 @@ export function flatSkeleton(S: Skel): Skel {
   const D: Skel = { lShoulder: [s[0] - sw, s[1]], rShoulder: [s[0] + sw, s[1]], lHip: [s[0] - hw, s[1] + L], rHip: [s[0] + hw, s[1] + L] };
   // Both sleeves get the same length, because an arm that points at the camera looks shorter than it is.
   const up = Math.max(len(S.lShoulder, S.lElbow), len(S.rShoulder, S.rElbow)), lo = Math.max(len(S.lElbow, S.lWrist), len(S.rElbow, S.rWrist));
-  for (const [k, o] of [["l", -1], ["r", 1]] as const) { const a = D[k + "Shoulder"], e: P = [a[0] + o * Math.sin(0.4) * up, a[1] + Math.cos(0.4) * up]; D[k + "Elbow"] = e; D[k + "Wrist"] = [e[0] + o * Math.sin(0.14) * lo, e[1] + Math.cos(0.14) * lo]; }
+  for (const [k, o] of [["l", -1], ["r", 1]] as const) { const a = D[k + "Shoulder"], e: P = [a[0] + o * Math.sin(0.3) * up, a[1] + Math.cos(0.3) * up]; D[k + "Elbow"] = e; D[k + "Wrist"] = [e[0] + o * Math.sin(0.06) * lo, e[1] + Math.cos(0.06) * lo]; }
   return D;
 }
 /** Bends a picture with a grid of triangles. Colours are read from the picture for every new pixel, so no seams show between triangles. */

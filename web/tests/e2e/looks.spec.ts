@@ -40,6 +40,17 @@ test("the fitting room shows the photo, and 3D when asked", async ({ page }) => 
   await page.getByRole("button", { name: "Save outfit" }).click(); await page.getByRole("dialog").getByLabel("Name").fill("Photo day"); await page.getByRole("dialog").getByRole("button", { name: /^Save/ }).first().click(); await expect.poll(async () => ((await (await page.request.get("/api/outfits")).json()).outfits as { cover_file: string | null }[])[0]?.cover_file).toBeTruthy();
   await page.getByRole("button", { name: "3D", exact: true }).click(); await expect(s).toHaveAttribute("data-view", "3d"); await expect(s).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
 });
+test("the same outfit is shown in another pose, and the choice stays", async ({ page }) => {
+  await dress(page); const got = await maker(page); await page.addInitScript(() => localStorage.setItem("photo-maker", "1")); await page.goto("/style"); const pose = page.getByRole("group", { name: "Pose" });
+  await expect(page.getByRole("img", { name: /^Person wearing/ })).toBeVisible({ timeout: 25_000 }); await expect(pose.getByRole("button", { name: "Front" })).toHaveAttribute("aria-pressed", "true"); await pose.getByRole("button", { name: "Relaxed" }).click();
+  await expect.poll(async () => (await looks(page)).filter(l => l.key.startsWith("p1-relaxed_")).length, { timeout: 25_000 }).toBe(1); await expect(pose.getByRole("button", { name: "Relaxed" })).toHaveAttribute("aria-pressed", "true"); expect(got.filter(u => u === "/dress").length).toBeGreaterThanOrEqual(2);
+  // With the maker off only finished poses are offered.
+  await page.addInitScript(() => localStorage.setItem("photo-maker", "0")); await page.reload(); await expect(pose.getByRole("button")).toHaveText(["Front", "Relaxed"]); await expect(pose.getByRole("button", { name: "Relaxed" })).toHaveAttribute("aria-pressed", "true");
+});
+test("a photo picked on a phone becomes the photo of the outfit", async ({ page }) => {
+  await dress(page); await page.setViewportSize({ width: 390, height: 800 }); await page.goto("/"); const pic = await (await import("sharp")).default({ create: { width: 580, height: 1440, channels: 4, background: { r: 90, g: 120, b: 100, alpha: 0.9 } } }).png().toBuffer();
+  await page.getByLabel("Add photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: pic }); await expect(page.getByRole("img", { name: /^Person wearing My/ })).toBeVisible({ timeout: 15_000 }); expect(await looks(page)).toHaveLength(1); await expect(page.getByLabel("Change photo")).toBeAttached(); expect(await wide(page)).toBeLessThanOrEqual(0);
+});
 test("an empty lookbook page offers outfits from the wardrobe", async ({ page }) => { await dress(page); await page.goto("/lookbooks"); await expect(page.getByRole("heading", { name: "Start from one of these" })).toBeVisible(); await page.getByRole("link", { name: /My white tee/ }).first().click(); await expect(page).toHaveURL(/fitting\?wear=/); });
 test("creases are smoothed on a saved top, and the photo of its outfit is made again", async ({ page }) => {
   const top = await dress(page), was = (await (await page.request.get(`/api/items/${top}`)).json()).item.cutout_file; await page.goto(`/wardrobe/${top}`); await page.getByRole("button", { name: "Smooth out creases" }).click(); await expect(page.getByText("Cutout saved.")).toBeVisible(); expect((await (await page.request.get(`/api/items/${top}`)).json()).item.cutout_file).not.toBe(was);

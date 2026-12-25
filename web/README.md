@@ -44,6 +44,17 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |
 | `FILES_IN_DB` | Set to 1 to keep pictures in the database when the disk does not persist | Pictures are stored in `DATA_DIR` |
 
+## Real outfit photos (optional)
+
+The site can show outfits as photos of a real person. They are made by a free program on your own Windows computer with an NVIDIA card (4 GB is enough). Each garment takes about 90 seconds on an RTX 3050 laptop.
+
+1. Make a folder, for example `D:\Wardrobe-ai`, with a Python 3.12 environment in `venv`. Install PyTorch with CUDA, `safetensors`, `opencv-python-headless`, `einops`, `onnxruntime`, `matplotlib`, `tqdm` and `fashn-human-parser`.
+2. Put the code of [fashn-vton-1.5](https://github.com/fashn-AI/fashn-vton-1.5) in `code\fashn-vton-1.5-main`, its weights in `weights`, the two DWPose files in `weights\dwpose` and the human parser in `weights\parser`.
+3. Put a full-body photo you may use, in 2:3 format, in `people\person.png`. `relaxed.png` and `pocket.png` are optional extra poses.
+4. Start `tools\photos\start.cmd` and leave it open. On the site, turn on Account, Real photos.
+
+The program answers only this computer and only the wardrobe site. For another address, set `PHOTO_MAKER_SITES`. Finished photos are stored in your account, so they also show on a phone while the computer is off.
+
 ## Checks
 
 | Command | Does |
