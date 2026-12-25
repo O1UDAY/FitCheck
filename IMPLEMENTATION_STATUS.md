@@ -16,6 +16,8 @@
 | Sending email | Blocked by external dependency | Needs a Resend key. Failure handling is tested |
 | 3D studio: man, woman, side panel, layers, light, save | Implemented and verified | Replaces the 3D closet room. Cut follows the garment type, not the exact piece |
 | 3D studio on your own photo | Partially implemented | Front view only. Tried with one person's photos |
+| Trips pick outfits by themselves after an itinerary is read or a trip is described | Implemented and verified | New clothes join a trip on its next opening. Once something is packed, the page asks first |
+| Worn tops are cut off the person and laid out straight | Implemented and verified | Tried on two product photos. The hidden parts of a sleeve cannot be shown, and the inside of the neck is a darker shade of the garment, not a photo |
 | Itinerary upload: dates, towns, activities, season | Implemented and verified | Fixed rules. Tested with a PDF, a chat message, an agency plan and a train ticket. Scans and screenshots cannot be read |
 | Do I have it, lent pieces, wardrobe insights | Implemented and verified | |
 | Backup as ZIP, restoring clothes from it | Implemented and verified | Outfits and trips are in the file but are not restored |

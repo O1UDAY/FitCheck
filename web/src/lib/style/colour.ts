@@ -12,7 +12,7 @@ export function lch(hex: string) {
 }
 export function family(hex: string): Family {
   const { L, C, h } = lch(hex);
-  if (L < 17 && C < 14) return "black";
+  if (L < 17 && C < (h > 120 && h < 200 ? 7 : 14)) return "black"; // Dark green keeps its name, because it stays green in daylight.
   if (C < 7) return L > 86 ? "white" : L < 20 ? "black" : "grey";
   if (h > 235 && h < 300 && L < 32) return "navy";
   if (h > 55 && h < 112 && C < 26 && L > 62) return L > 90 ? "white" : "beige";

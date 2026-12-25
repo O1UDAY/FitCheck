@@ -3,7 +3,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { report } from "@/lib/report";
 import { Go } from "./go";
-export const NAV: [string, string][] = [["/", "Home"], ["/wardrobe", "Wardrobe"], ["/fitting", "Fitting room"], ["/closet", "3D studio"], ["/builder", "Outfit builder"], ["/lookbooks", "Lookbooks"], ["/style", "Style advice"], ["/trips", "Trips"], ["/account", "Account"]];
+export const NAV: [string, string][] = [["/", "Home"], ["/wardrobe", "Personal wardrobe"], ["/fitting", "Fitting room"], ["/closet", "3D studio"], ["/builder", "Outfit builder"], ["/lookbooks", "Lookbooks"], ["/style", "Style advice"], ["/trips", "Trips"], ["/account", "Account"]];
 const MAIN = ["/", "/wardrobe", "/fitting", "/trips"];
 export function Shell({ children }: { children: React.ReactNode }) {
   const at = usePathname(), [more, setMore] = useState(false), on = (h: string) => (h === "/" ? at === "/" : at.startsWith(h)), cur = (h: string) => (on(h) ? { "aria-current": "page" as const } : {});
@@ -16,6 +16,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <main id="main">{children}</main>
     <nav aria-label="Main" className="min-[1101px]:hidden fixed inset-x-0 bottom-0 z-40 bg-[var(--panel)] border-t border-[var(--line)] pb-[env(safe-area-inset-bottom)]">
       {more && <div className="grid grid-cols-2 border-b border-[var(--line)] p-2">{NAV.filter(([h]) => !MAIN.includes(h)).map(([h, n]) => <Go key={h} href={h} onClick={() => setMore(false)} className="p-3 min-h-12" {...cur(h)}>{n}</Go>)}</div>}
-      <div className="nav flex justify-around">{NAV.filter(([h]) => MAIN.includes(h)).map(([h, n]) => <Go key={h} href={h} onClick={() => setMore(false)} className="!py-4 !text-[14.5px]" {...cur(h)}>{n}</Go>)}<button className="py-4 text-[14.5px] text-[var(--mid)]" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button></div>
+      <div className="nav flex justify-around">{NAV.filter(([h]) => MAIN.includes(h)).map(([h, n]) => <Go key={h} href={h} onClick={() => setMore(false)} className="!py-4 !text-[14.5px]" {...cur(h)}>{h === "/wardrobe" ? "Wardrobe" : n}</Go>)}<button className="py-4 text-[14.5px] text-[var(--mid)]" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button></div>
     </nav></>;
 }
