@@ -30,5 +30,5 @@ export async function deleteItem(userId: string, id: string) {
   const i = await getItem(userId, id);
   const looks = await q<{ file_id: string }>("select file_id from looks where user_id=$1 and $2=any(item_ids)", [userId, id]);
   await q("delete from items where user_id=$1 and id=$2", [userId, id]);
-  await dropFiles(userId, [i.original_file, i.cutout_file, i.model_file, ...looks.map(l => l.file_id)]);
+  await dropFiles(userId, [i.original_file, i.cutout_file, i.model_file, i.back_file, i.back_photo, ...looks.map(l => l.file_id)]);
 }

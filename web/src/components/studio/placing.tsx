@@ -1,0 +1,36 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Item } from "@/lib/items";
+import { adjust } from "@/lib/studio/adjust";
+import { compose, layer, type Person, type Place } from "@/lib/studio/draw";
+import { GARMENT, kindOf, type P, type Points } from "@/lib/studio/points";
+import { clothOf } from "@/lib/studio/wear";
+import { Pick } from "../ui";
+import { Dots, Nudge, Slide, View } from "./view";
+export const LINES = { top: [["neckL", "shL", "elL", "coL", "ciL", "uaL", "hemL", "hemF", "hemR", "uaR", "ciR", "coR", "elR", "shR", "neckR", "neckF", "neckL"]], bottom: [["waistL", "koL", "hoL", "hiL", "kiL", "crotch", "kiR", "hiR", "hoR", "koR", "waistR", "waistL"]], shoes: [["heelL", "outL", "toeL", "inL", "heelL"], ["heelR", "outR", "toeR", "inR", "heelR"]], flat: [["a", "b", "c", "d", "a"]] };
+/** Size, stretch, turn and move, for the whole garment. */
+export function Whole({ place, person, onChange }: { place: Place; person: Person; onChange: (p: Place) => void }) {
+  const f = (o: Parameters<typeof adjust>[2]) => onChange(adjust(place, person, o));
+  return <div className="ps-nudges"><Nudge label="Size" less="Smaller" more="Larger" onLess={() => f({ size: 1 / 1.02 })} onMore={() => f({ size: 1.02 })} /><Nudge label="Width" less="Narrower" more="Wider" onLess={() => f({ wide: 1 / 1.02 })} onMore={() => f({ wide: 1.02 })} /><Nudge label="Length" less="Shorter" more="Longer" onLess={() => f({ long: 1 / 1.02 })} onMore={() => f({ long: 1.02 })} /><Nudge label="Turn" less="Turn left" more="Turn right" onLess={() => f({ turn: -1 })} onMore={() => f({ turn: 1 })} /><Nudge label="Sideways" less="Move left" more="Move right" onLess={() => f({ dx: -0.004 })} onMore={() => f({ dx: 0.004 })} /><Nudge label="Height" less="Move up" more="Move down" onLess={() => f({ dy: -0.004 })} onMore={() => f({ dy: 0.004 })} /></div>;
+}
+export function Light({ item, place, onStart, onChange }: { item: Item; place: Place; onStart: () => void; onChange: (p: Place, keep: boolean) => void }) {
+  const kind = kindOf(item);
+  return <div className="grid gap-1"><Slide label="Shadow" min={0} max={1} value={place.shadow} onStart={onStart} onChange={v => onChange({ ...place, shadow: v }, false)} /><Slide label="Brightness" min={-1} max={1} value={place.light} onStart={onStart} onChange={v => onChange({ ...place, light: v }, false)} /><Slide label="Roundness" min={0} max={1} value={place.depth} onStart={onStart} onChange={v => onChange({ ...place, depth: v }, false)} />{kind !== "shoes" && <label className="chk"><input type="checkbox" checked={place.arms} onChange={e => onChange({ ...place, arms: e.target.checked }, true)} />Arms and hands in front</label>}{kind === "top" && <label className="chk"><input type="checkbox" checked={place.neck} onChange={e => onChange({ ...place, neck: e.target.checked }, true)} />Neck and face in front</label>}</div>;
+}
+type Mode = "Points" | "Push" | "Hide";
+const HELP: Record<Mode, string> = { Points: "Drag a point to where that part of the garment belongs on the body.", Push: "Drag the cloth itself to bend it a little. The slider sets how much moves along.", Hide: "Paint over cloth that should be behind something, such as a hand." };
+/** Puts one garment on one photo. */
+export function Placing({ item, pic, from, single, person, place, onStart, onChange, onReset, undo }: { item: Item; pic: HTMLCanvasElement; from: Points; single: boolean; person: Person; place: Place; onStart: () => void; onChange: (p: Place, keep: boolean) => void; onReset: () => void; undo: React.ReactNode }) {
+  const ref = useRef<HTMLCanvasElement>(null), [sel, setSel] = useState<string | null>(null), [mode, setMode] = useState<Mode>("Points"), [reach, setReach] = useState(0.06), [brush, setBrush] = useState(0.025), [bare, setBare] = useState(false), kind = kindOf(item);
+  const cloth = useMemo(() => clothOf(item, pic, { from, single }, place), [item, pic, from, single, place]);
+  useEffect(() => { const id = requestAnimationFrame(() => { const g = ref.current?.getContext("2d"); if (g) g.drawImage(compose(person, [{ cloth, layers: layer(person, cloth) }]), 0, 0); }); return () => cancelAnimationFrame(id); }, [cloth, person]);
+  const at = (x: number, y: number): P => { const r = ref.current!.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; };
+  const down = (e: React.PointerEvent, pan: boolean) => {
+    if (e.button || pan || mode === "Points") return; e.preventDefault(); const p = at(e.clientX, e.clientY), base = place; let on = false; const begin = () => { if (!on) { on = true; onStart(); } }; if (mode === "Hide") { begin(); onChange({ ...base, hide: [...(base.hide ?? []).slice(-59), { size: brush, pts: [p] }] }, false); }
+    const pts: P[] = [p], mv = (v: PointerEvent) => { begin(); const q = at(v.clientX, v.clientY); if (mode === "Push") onChange({ ...base, push: [...(base.push ?? []).slice(-59), { at: p, by: [q[0] - p[0], q[1] - p[1]], r: reach }] }, false); else { if (pts.length < 390) pts.push(q); onChange({ ...base, hide: [...(base.hide ?? []).slice(-59), { size: brush, pts: [...pts] }] }, false); } }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  };
+  return <div className="ps-split"><View w={person.w} h={person.h} label="The garment on the photo" tools={<button type="button" aria-pressed={bare} onClick={() => setBare(!bare)}>{bare ? "Show points" : "Hide points"}</button>}>{pan => <><canvas ref={ref} width={person.w} height={person.h} className="ps-canvas" style={{ touchAction: "none", cursor: pan ? "grab" : mode === "Points" ? "default" : "crosshair" }} aria-label={`${item.name} on the photo`} onPointerDown={e => down(e, pan)} />{mode === "Points" && !bare && <Dots points={place.to} names={GARMENT[kind]} sel={sel} onSelect={setSel} onStart={onStart} lines={LINES[kind]} onMove={(k, p) => onChange({ ...place, to: { ...place.to, [k]: p } }, false)} />}</>}</View>
+    <div className="ps-side"><Pick label="Adjust" all={["Points", "Push", "Hide"] as const} value={mode} onChange={setMode} names={{ Points: "Move points", Push: "Push the cloth", Hide: "Hide parts" }} /><p className="mid">{HELP[mode]}</p>{mode === "Push" && <Slide label="How much moves along" min={0.02} max={0.2} step={0.005} value={reach} onChange={setReach} />}{mode === "Hide" && <Slide label="Brush size" min={0.005} max={0.08} step={0.001} value={brush} onChange={setBrush} />}
+      <Whole place={place} person={person} onChange={p => onChange(p, true)} /><Light item={item} place={place} onStart={onStart} onChange={onChange} />
+      <div className="flex flex-wrap gap-x-5">{undo}<button type="button" className="lnk" disabled={!place.push?.length} onClick={() => onChange({ ...place, push: undefined }, true)}>Undo all pushes</button><button type="button" className="lnk" disabled={!place.hide?.length} onClick={() => onChange({ ...place, hide: undefined }, true)}>Show hidden parts</button><button type="button" className="lnk" onClick={onReset}>Place it again from the start</button></div></div></div>;
+}

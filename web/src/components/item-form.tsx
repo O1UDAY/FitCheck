@@ -1,7 +1,7 @@
 "use client";
 import { ACTIVITIES, CATEGORY_NAMES, FITS, PATTERNS, SEASONS, STYLES, traits, TYPES, type Category, type Item } from "@/lib/items";
 import { Chips } from "./ui";
-export type Draft = Omit<Item, "id" | "created_at" | "original_file" | "cutout_file" | "model_file" | "sample_key" | "last_worn">;
+export type Draft = Omit<Item, "id" | "created_at" | "original_file" | "cutout_file" | "model_file" | "sample_key" | "last_worn" | "studio" | "back_file" | "back_photo">;
 export const blank = (o: Partial<Draft> = {}): Draft => ({ name: "", category: "tops", subcategory: "T-shirt", colour: "#888888", colours: [], pattern: "plain", fabric: "", brand: "", size: "", fit: "regular", seasons: [], style_tags: [], price: null, purchase_date: null, wear_count: 0, favourite: false, notes: "", anchors: null, warmth: null, waterproof: null, windproof: null, breathability: null, formality: null, activities: [], weight_g: null, volume_l: null, rewear_limit: null, laundry: "clean", away_note: "", quantity: 1, ...o });
 const KEYS = Object.keys(blank()) as (keyof Draft)[];
 export const draftOf = (i: Item): Draft => { const d = Object.fromEntries(KEYS.map(k => [k, i[k]])) as unknown as Draft; return { ...d, price: i.price == null ? null : Number(i.price), volume_l: i.volume_l == null ? null : Number(i.volume_l), purchase_date: i.purchase_date ? String(i.purchase_date).slice(0, 10) : null }; };

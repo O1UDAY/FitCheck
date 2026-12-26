@@ -18,7 +18,7 @@ One set of components, six looks. A look is a block of tokens at the top of `web
 ## Rules
 
 - One filled button per area. Everything else is an outline button or an underlined link.
-- Garments are cutouts on a plain tile with one soft shadow. No frames. Pictures of outfits show a dressed person, never an empty or undressed figure.
+- Garments are cutouts on a plain tile with one soft shadow. No frames. Pictures of outfits show a dressed person, never an empty or undressed figure. The builder uses a photograph of a real person. Pieces that are not prepared are shown laid flat, never on a dummy.
 - Sentence case. Controls name what happens: "Save outfit", then "Outfit saved."
 - Errors say what went wrong and what to do next.
 - Motion only answers an action. It stops when the system asks for reduced motion.

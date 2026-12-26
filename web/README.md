@@ -135,7 +135,8 @@ There is no AI in any of these steps. The weather service receives only coordina
 - The quick preview lays pictures of clothes over your pose. It does not show size or drape, and your own clothes stay visible where new ones do not cover them.
 - Shoes and accessories are placed but do not bend or turn with the body.
 - The realistic try-on was tested only against a local stand-in, never against the paid service. Its request fields were compared with the FASHN documentation on 24 December 2026. That page marks the model as a preview and now recommends a newer service, the Agent API, for new projects.
-- In the 3D studio, the fitting room and the outfit builder the cut comes from the type of garment and the colour from the piece. It does not copy the exact garment, its print or its size. A photo is not turned into a 3D model.
+- The outfit builder places your own garment photos on a photograph by points you set. It uses no AI. It shows the front only, and is a preview of the look, not of the exact fit.
+- In the 3D studio and the fitting room the cut comes from the type of garment and the colour from the piece. It does not copy the exact garment, its print or its size. A photo is not turned into a 3D model.
 - "You" in the studio keeps your photo and replaces the clothes in it. It shows the front only and works best with a straight, full-body photo and arms slightly away from the body.
 - The first cutout downloads an 88 MB tool (plus 29 MB on computers with a graphics card), which the browser then keeps. It takes about 2 seconds a picture with a graphics card and 13 without on the test computer. Phones without graphics support use the smaller, less exact tool.
 - A cutout can keep something that touches the garment, such as the arm of a chair. "Clean up edges" removes it with one press. Clothes hidden behind hands or hair keep a gap.

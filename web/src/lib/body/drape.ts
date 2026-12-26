@@ -4,9 +4,14 @@ import { canvas } from "../client";
 import { outline } from "../fitting/render";
 import { bottomMap, guessAnchors, type P, type Skel, topMap } from "../fitting/warp";
 import type { Anchors, Category } from "../items";
+import { fromOutline } from "../studio/outline";
+import type { Points } from "../studio/points";
+import { fitBottom, fitTop, type Fitted } from "./fit";
 import { geometry, manifest, type Who } from "./load";
 /** The owner's own picture of a garment, to be laid over the 3D shape. */
-export type Photo = { src: string; category: Category; type: string; anchors: Anchors | null; /** Repeating cloth, such as checks, also covers the back. */ all: boolean; /** Where the 3D shape is cut off, for shorts and coats. */ hem?: number };
+export type Photo = { src: string; category: Category; type: string; anchors: Anchors | null; /** Repeating cloth, such as checks, also covers the back. */ all: boolean; /** Where the 3D shape is cut off, for shorts and coats. */ hem?: number; /** Points set in the editor, as shares of the picture. */ points?: Points | null; fit?: string };
+export type Draped = { map: THREE.Texture; shape: THREE.BufferGeometry; fitted?: Fitted; patch?: [number, number, number, number] };
+const picture = (c: HTMLCanvasElement) => { const map = new THREE.CanvasTexture(bleed(c)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return map; };
 const SHORT = ["T-shirt", "Polo shirt", "Inner layer", "Shorts"];
 /** Continues the cloth past its own edge, so the 3D shape never shows an empty spot. The outermost pixels often hold some background and are left out. */
 export function bleed(c: HTMLCanvasElement, edge?: number) {
@@ -31,13 +36,28 @@ function flat(g: THREE.BufferGeometry, hem: number) {
   const c = canvas((x1 - x0) * K, (y1 - y0) * K), q = c.getContext("2d")!, at = (i: number) => [(p.getX(i) - x0) * K, (y1 - p.getY(i)) * K] as const; q.beginPath(); for (let i = 0; i < ix.length; i += 3) { q.moveTo(...at(ix[i])); q.lineTo(...at(ix[i + 1])); q.lineTo(...at(ix[i + 2])); q.closePath(); } q.fill(); q.lineWidth = 2; q.lineJoin = "round"; q.stroke(); return { c, x0, y1, K };
 }
 const points = (a: Anchors, w: number, h: number): Skel => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, [v[0] * w, v[1] * h] as P]));
-const kept = new Map<string, Promise<{ map: THREE.Texture; shape: THREE.BufferGeometry }>>();
+const kept = new Map<string, Promise<Draped>>();
+/** Points on the garment: the ones set in the editor, or a reading of its outline when nobody has set them yet. */
+const NEED = { top: ["shL", "shR", "uaL", "uaR", "hemL", "hemR", "hemF", "neckL", "neckR", "neckF", "elL", "elR", "coL", "ciL", "coR", "ciR"], bottom: ["waistL", "waistR", "crotch", "koL", "kiL", "kiR", "koR", "hoL", "hiL", "hiR", "hoR"] };
+function marks(kind: "top" | "bottom", c: HTMLCanvasElement, set?: Points | null): Points | null {
+  const own = set && NEED[kind].every(k => set[k]) ? set : null; let on = own;
+  if (!on) { const k = 220 / Math.max(c.width, c.height), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k)), s = canvas(w, h), g = s.getContext("2d", { willReadFrequently: true })!; g.drawImage(c, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 128 ? 1 : 0; on = fromOutline(kind, { w, h, on: m }); }
+  return on && Object.fromEntries(Object.entries(on).map(([k, v]) => [k, [v[0] * c.width, v[1] * c.height] as P]));
+}
+/** An even piece of the cloth, away from prints, zips and edges. It covers the back, where the photo shows nothing. Given as x, y, width and height, in shares of the picture. */
+export function plainPatch(c: HTMLCanvasElement): [number, number, number, number] {
+  const N = 48, w = canvas(N, N), g = w.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, S = 8; let best = Infinity, at = [20, 24];
+  for (let y = 4; y < N - S - 2; y++) for (let x = 2; x < N - S - 2; x++) { let n = 0; const m = [0, 0, 0], q = [0, 0, 0]; for (let j = -1; j <= S; j++) for (let i = -1; i <= S; i++) { const o = ((y + j) * N + x + i) * 4; if (d[o + 3] < 250) { n = -1e9; break; } n++; for (let k = 0; k < 3; k++) { m[k] += d[o + k]; q[k] += d[o + k] ** 2; } } if (n < 0) continue; const v = [0, 1, 2].reduce((t, k) => t + q[k] / n - (m[k] / n) ** 2, 0); if (v < best) { best = v; at = [x, y]; } }
+  return [at[0] / N, 1 - (at[1] + S) / N, S / N, S / N];
+}
 /** The 3D shape with a place on the photo for every point of it. */
 export function drape(ph: Photo, model: string, who: Who) {
   const key = JSON.stringify([ph, model, who]), had = kept.get(key); if (had) { kept.delete(key); kept.set(key, had); return had; }
   const job = (async () => {
     const im = await new THREE.ImageLoader().loadAsync(ph.src), k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)), c = canvas(im.naturalWidth * k, im.naturalHeight * k); c.getContext("2d")!.drawImage(im, 0, 0, c.width, c.height);
-    const g = await geometry(`${model}.${who}`), kind = ph.category === "bottoms" ? "bottom" : "top", short = SHORT.includes(ph.type), read = (x: HTMLCanvasElement) => { const o = outline(x), a = guessAnchors(kind, short, o.row, o.more); return Object.fromEntries(Object.entries(a).map(([n, v]) => [n, [(o.bounds.x + v[0] * o.bounds.w) / x.width, (o.bounds.y + v[1] * o.bounds.h) / x.height]])) as Anchors; };
+    const g = await geometry(`${model}.${who}`); if (ph.category === "tops" && ph.hem == null) { const on = marks("top", c, ph.points); if (on && !SHORT.includes(ph.type) && !ph.all) uncrease(c, [[on.shL, on.uaL], [on.shR, on.uaR], [on.uaL, on.hemL], [on.uaR, on.hemR], [on.uaL, on.ciL], [on.uaR, on.ciR]], (on.hemR[0] - on.hemL[0]) * 0.1); const fitted = on && fitTop(g, await geometry(`body.${who}`), await manifest(), who, on, ph.fit ?? "regular", [c.width, c.height]); if (fitted) return { map: picture(c), shape: fitted.shape, fitted, patch: plainPatch(c) }; }
+    if (ph.category === "bottoms") { const on = marks("bottom", c, ph.points), shape = on && fitBottom(g, on, [c.width, c.height]); if (shape) return { map: picture(c), shape }; }
+    const kind = ph.category === "bottoms" ? "bottom" : "top", short = SHORT.includes(ph.type), read = (x: HTMLCanvasElement) => { const o = outline(x), a = guessAnchors(kind, short, o.row, o.more); return Object.fromEntries(Object.entries(a).map(([n, v]) => [n, [(o.bounds.x + v[0] * o.bounds.w) / x.width, (o.bounds.y + v[1] * o.bounds.h) / x.height]])) as Anchors; };
     const f = flat(g, ph.hem ?? -9), S = points(read(f.c), f.c.width, f.c.height), bones = kind === "top" && !short ? (await manifest()).people[who].bones : [], D = points({ ...read(c), ...ph.anchors }, c.width, c.height), p = g.attributes.position, uv = new Float32Array(p.count * 3), look = g.attributes.normal;
     // The 3D sleeves follow the arm bones, so elbow and cuff are known exactly. Only the photo has to be searched for them.
     for (const [b, n] of [["lowerarm01", "Elbow"], ["wrist", "Wrist"]]) for (const [side, k] of [["R", "l"], ["L", "r"]]) { const at = bones.find(x => x.name === `${b}.${side}`)?.at; if (at) S[k + n] = [(at[0] - f.x0) * f.K, (f.y1 - at[1]) * f.K]; }
@@ -47,6 +67,6 @@ export function drape(ph: Photo, model: string, who: Who) {
     const to = kind === "top" ? topMap(S, D) : bottomMap(S, D);
     for (let i = 0; i < p.count; i++) { const q = to([(p.getX(i) - f.x0) * f.K, (f.y1 - p.getY(i)) * f.K]).p; uv[i * 3] = q[0] / c.width; uv[i * 3 + 1] = 1 - q[1] / c.height; uv[i * 3 + 2] = look.getZ(i); }
     const shape = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) shape.setAttribute(n, a); shape.setAttribute("photo", new THREE.BufferAttribute(uv, 3)); shape.setIndex(g.index); shape.boundingSphere = g.boundingSphere;
-    const map = new THREE.CanvasTexture(bleed(c)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return { map, shape };
+    return { map: picture(c), shape };
   })(); job.catch(() => kept.delete(key)); kept.set(key, job); if (kept.size > 24) { const [old, was] = kept.entries().next().value!; kept.delete(old); was.then(w => w.map.dispose(), () => {}); } return job;
 }

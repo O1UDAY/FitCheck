@@ -5,10 +5,12 @@ export type Slot = "base" | "shirt" | "mid" | "outer" | "bottom" | "shoes" | "he
 export type Item = {
   id: string; name: string; category: Category; subcategory: string; colour: string; colours: string[]; pattern: string; fabric: string; brand: string; size: string; fit: string;
   seasons: string[]; style_tags: string[]; price: number | null; purchase_date: string | null; wear_count: number; last_worn: string | null; favourite: boolean; notes: string;
-  original_file: string | null; cutout_file: string | null; model_file: string | null; anchors: Anchors | null; sample_key: string | null;
+  original_file: string | null; cutout_file: string | null; model_file: string | null; anchors: Anchors | null; sample_key: string | null; /** Points set by hand, for the outfit builder. */ studio: Cloth | null; back_file: string | null; back_photo: string | null;
   warmth: number | null; waterproof: boolean | null; windproof: boolean | null; breathability: number | null; formality: number | null; activities: string[];
   weight_g: number | null; volume_l: number | null; rewear_limit: number | null; laundry: "clean" | "dirty" | "washing" | "away"; away_note: string; quantity: number; created_at: string;
 };
+/** `cut` says which part of the photo the cutout came from, so it can be opened again on the photo. */
+export type Cloth = { from: Anchors; single: boolean; cut: { turn: number; crop: { x: number; y: number; w: number; h: number }; box: [number, number, number, number] } | null };
 /** Points on the garment picture, each as a fraction of its width and height. */
 export type Anchors = Record<string, [number, number]>;
 

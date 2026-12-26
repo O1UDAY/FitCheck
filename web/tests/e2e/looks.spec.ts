@@ -22,7 +22,7 @@ test("an outfit photo is made once, saved, shown without the maker, and goes wit
   quiet.allow.push(/404/); // The page is still open while its piece goes.
   expect((await page.request.delete(`/api/items/${top}`, { headers: O })).ok()).toBe(true); expect(await looks(page)).toHaveLength(0); expect((await page.request.get(`/api/files/${l.file}`)).status()).toBe(404);
 });
-test("without the maker the 3D figure stays, and turning photos on says what is missing", async ({ page, quiet }) => {
+test("without the maker the clothes are shown laid flat, and turning photos on says what is missing", async ({ page, quiet }) => {
   quiet.allow.push(/ERR_FAILED|Failed to load/); await dress(page); const got = await maker(page, false); await page.goto("/account"); await page.getByLabel("Make photos on this computer").click(); await expect(page.getByText("The photo maker is not running on this computer.")).toBeVisible(); await expect(page.getByLabel("Make photos on this computer")).not.toBeChecked();
   await page.goto("/"); await expect(page.getByRole("img", { name: /My white tee/ }).first()).toBeVisible(); expect(got).toHaveLength(0);
   const bad = await page.request.post("/api/looks", { headers: O, multipart: { items: "nonsense", photo: { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no") } } }); expect(bad.status()).toBe(400);
@@ -51,7 +51,7 @@ test("a photo picked on a phone becomes the photo of the outfit", async ({ page 
   await dress(page); await page.setViewportSize({ width: 390, height: 800 }); await page.goto("/"); const pic = await (await import("sharp")).default({ create: { width: 580, height: 1440, channels: 4, background: { r: 90, g: 120, b: 100, alpha: 0.9 } } }).png().toBuffer();
   await page.getByLabel("Add photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: pic }); await expect(page.getByRole("img", { name: /^Person wearing My/ })).toBeVisible({ timeout: 15_000 }); expect(await looks(page)).toHaveLength(1); await expect(page.getByLabel("Change photo")).toBeAttached(); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
-test("an empty lookbook page offers outfits from the wardrobe", async ({ page }) => { await dress(page); await page.goto("/lookbooks"); await expect(page.getByRole("heading", { name: "Start from one of these" })).toBeVisible(); await page.getByRole("link", { name: /My white tee/ }).first().click(); await expect(page).toHaveURL(/fitting\?wear=/); });
+test("an empty lookbook page offers outfits from the wardrobe", async ({ page }) => { await dress(page); await page.goto("/lookbooks"); await expect(page.getByRole("heading", { name: "Start from one of these" })).toBeVisible(); await page.getByRole("link", { name: /My white tee/ }).first().click(); await expect(page).toHaveURL(/builder\?items=/); });
 test("creases are smoothed on a saved top, and the photo of its outfit is made again", async ({ page }) => {
   const top = await dress(page), was = (await (await page.request.get(`/api/items/${top}`)).json()).item.cutout_file; await page.goto(`/wardrobe/${top}`); await page.getByRole("button", { name: "Smooth out creases" }).click(); await expect(page.getByText("Cutout saved.")).toBeVisible(); expect((await (await page.request.get(`/api/items/${top}`)).json()).item.cutout_file).not.toBe(was);
 });

@@ -30,7 +30,10 @@
 | Script rules and error records | Implemented and verified | The alert email needs an email key and was not tested |
 | Photos stored outside the database | Not implemented | Needs a storage account |
 | Seasonal trends | Implemented and verified | Counted from magazine headlines, checked every 6 hours |
-| Outfit builder on the 3D body, flat lay, lookbooks | Implemented and verified | On the body there is room for one piece of each kind |
+| Outfit builder on a photograph of a real person, layers, adjusting, flat lay, full screen | Implemented and verified | No AI. Front view only. A piece is prepared by hand once |
+| Preparing a garment: cut out, back photo, points, placement | Implemented and verified | No AI. The original photo is never changed |
+| Clothes on your own photo, placed by hand | Implemented and verified | No AI. Tested with a plain test picture, not with a real person's photo |
+| Lookbooks | Implemented and verified |  |
 | Trip planner: destinations, activities, times, live weather, editable rules | Implemented and verified | No AI |
 | Outfit for every activity, alternatives, replacing, packing for the whole trip | Implemented and verified |  |
 | 3D packing studio and checklist | Implemented and verified | Capacity is an estimate |

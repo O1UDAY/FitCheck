@@ -1,5 +1,40 @@
 # Test report
 
+## Outfit builder without AI, on a real photograph, 26 December 2026
+
+**What was there:** the builder drew a 3D figure and laid the garment photo over a ready-made shape. That is why the person and the clothes looked artificial.
+
+**Routes compared**
+
+| Route | Result |
+| --- | --- |
+| A, photograph | Chosen. A licensed Pexels photo of a real man, and your own garment photos bent to fit by points set by hand. Front view only |
+| B, professional 3D | Not chosen. A realistic scanned person needs a bought licence and is heavy on phones. Every garment would have to be modelled and fitted by a 3D artist. A garment photo on a ready-made shape is what looked fake before |
+
+**How it works:** plain geometry and picture editing in the browser. Colour clearing, an outline and brushes cut the garment out. Marked points bend the body and sleeves separately. Shapes traced by hand keep the face, neck, hands and gaps in the right order. No recognition model, no generated picture, no key.
+
+**Faults found and fixed**
+
+| Fault | Cause | Fix |
+| --- | --- | --- |
+| Sleeves folded and left tails at the cuffs | One bend was used for the whole top | Sleeves are bent along the arm, apart from the body |
+| Reopening a piece without its original photo doubled the size of the garment | The crop of the photo was applied to a picture that was already cropped | The crop only counts when the photo is there. The garment sits right again |
+| Home showed a grey studio box over the headline | The whole photo was used in small views | Small views show only the person |
+| Labels in the adjust panel broke into single letters | Three columns in a narrow panel | The label has its own line |
+| The person was cut off at the knees on a laptop | The preview was taller than the screen | It fits the screen |
+| The floor shadow floated under the shoes | It was placed for the older pictures | Moved to the feet |
+| The starting points were poor, so an untouched long-sleeved shirt came out broken | They were fixed fractions of the picture | They are read from the outline: the gap under each arm, the cuff ends, the crotch. On four hand-marked garments the trouser points are within 3% of the garment's longer side, and the points of the tops within 18%, most within 10%. All 15 other test pictures give points too |
+| Scraps of a sleeve were drawn with the body | The cut ran along the sleeve | It runs through the gap beside it |
+| Sleeves of an inner top lay over the outer top | All sleeves were drawn last | Inner sleeves go on before the next top |
+| On a low laptop screen the person was cut off at the waist in the builder | The picture could grow taller than its box | The picture is fixed to its box. A new check covers window heights of 695 and 900. After this fix only the build and the 6 builder tests were rerun, and all pass |
+| A backup left out the points, the back photo and the placement | They were new | All three are saved and restored |
+
+Seen with five real garments (pink sweater, brown ghost sweater, green quarter-zip, washed black baggy jeans, white trainers): colour, wash, ghost, zip, logo, ribbing and the wide legs stay as in the photos. Shoulders look slightly angular.
+
+**Checks:** 154 of 154 unit tests, types, lint and the production build pass. The first full browser run had 91 passed and 3 failed. All three expected the old builder: a removed button, the old figure's name and the old address. They were updated. The full run on the final code has no failure: 93 passed, 4 skipped because they need private photos. The three test files with those four were then run with the photos on this computer, and all pass.
+
+**Not claimed:** exact fit, true draping, or a view from the back or side. The back photo is shown in the flat lay only. Shoes photographed from above look approximate on the feet. Real phones, Safari and Firefox were not tested.
+
 ## Fitting room freeze and the other two poses, 26 December 2026
 
 | Fault | Cause | Fix | Retest |
