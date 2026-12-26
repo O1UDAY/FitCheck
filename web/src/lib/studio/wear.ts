@@ -41,8 +41,13 @@ export function guess(item: Pick<Item, "category" | "subcategory">, pic: HTMLCan
 /** Where a garment goes on a person when nobody has adjusted it: worked out from its points and the points of the photo. */
 export function startPlace(item: Item, from: Points, pic: { width: number; height: number }, p: Person): Place { const to = place(item, scaled(from, pic.width, pic.height), p.points), flat = kindOf(item) === "flat"; return { ...DEFAULTS, arms: !flat, neck: !flat, to: scaled(to, 1 / p.w, 1 / p.h) }; }
 export const clothOf = (item: Item, pic: HTMLCanvasElement, s: Pick<Saved, "from" | "single">, at: Place): Cloth => ({ item, pic, from: s.from, single: s.single, place: at });
-/** Draws the outfit. Pieces without points are left out and returned, so the page can say so. */
-export async function dress(key: string, p: Person, list: { item: Item; place?: Place }[], alone = false) {
-  const on = await Promise.all(list.filter(l => isReady(l.item)).map(async ({ item, place: saved }) => { const url = imageOf(item), pic = await pictureOf(url), s = item.studio!, at = saved ?? startPlace(item, s.from, pic, p), cloth = clothOf(item, pic, s, at); return { cloth, layers: await layers([key, p.w, url, item.category, item.subcategory, item.fit, JSON.stringify([s.from, s.single, at])].join("|"), async () => layer(p, cloth)) }; }));
+/** Nobody at all: the clothes keep their places and only they are seen. */
+export const nobody = (p: Person): Person => ({ w: p.w, h: p.h, points: p.points, photo: canvas(p.w, p.h), arms: null, head: null, body: null });
+/** A garment that can be drawn: its picture, its points and where it goes. */
+export type Piece = { item: Item; key: string; pic: () => Promise<HTMLCanvasElement>; from: Points | ((pic: HTMLCanvasElement) => Points); single: boolean; open?: boolean; under?: number; place?: Place };
+export async function draw(key: string, p: Person, list: Piece[], alone = false) {
+  const on = await Promise.all(list.map(async l => { const pic = await l.pic(), from = typeof l.from === "function" ? l.from(pic) : l.from, cloth = { ...clothOf(l.item, pic, { from, single: l.single }, l.place ?? startPlace(l.item, from, pic, p)), open: l.open, under: l.under }; return { cloth, layers: await layers([key, p.w, l.key, l.item.category, l.item.subcategory, l.item.fit, l.open ? "open" : "", JSON.stringify([from, l.single, cloth.place])].join("|"), async () => layer(p, cloth)) }; }));
   return compose(p, on, alone);
 }
+/** Draws the outfit. Pieces without points are left out. */
+export const dress = (key: string, p: Person, list: { item: Item; place?: Place }[], alone = false) => draw(key, p, list.filter(l => isReady(l.item)).map(({ item, place }) => ({ item, key: imageOf(item), pic: () => pictureOf(imageOf(item)), from: item.studio!.from, single: item.studio!.single, place })), alone);

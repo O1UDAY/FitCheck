@@ -107,3 +107,7 @@ html.dragging,html.dragging * { cursor:grabbing!important; user-select:none; }
 /* Ideas: a colour swatch the shape of folded cloth, and the clothes to start from. */
 .idea-hue { flex:none; width:40px; height:50px; border:1px solid var(--line); border-radius:min(var(--r),4px); }
 .idea-pick { border-radius:var(--r); } .idea-pick[aria-pressed=true] { outline:2.5px solid var(--ink); outline-offset:1px; }
+.combo { position:relative; display:block; aspect-ratio:1/2; } .combo canvas { width:100%; height:100%; transition:opacity .25s; } .combo[data-state=wait] canvas { opacity:.25; } .combo-bad { position:absolute; inset:40% 6px auto; font-size:14px; text-align:center; }
+.combos { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:26px 18px; } .combo-open { display:block; width:100%; padding:10px 12px; background:#fff; border:1px solid var(--line); border-radius:var(--r); } .combo-open:hover { border-color:var(--ink); }
+.combo-dot { display:inline-block; width:13px; height:13px; margin-right:7px; vertical-align:-1.5px; border:1px solid var(--line); border-radius:50%; }
+@media(max-width:640px) { .combos { display:flex; overflow-x:auto; gap:12px; padding-bottom:10px; scroll-snap-type:x proximity; } .combos>li { flex:0 0 152px; scroll-snap-align:start; } }

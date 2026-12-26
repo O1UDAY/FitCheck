@@ -1,5 +1,31 @@
 # Test report
 
+## Every suggestion in Ideas as a full outfit, 27 December 2026
+
+**What changed:** Ideas now shows each suggested piece worn together with your own clothes, on the man from the studio photo. Pressing a picture opens it larger, with the reason and the pieces it is worn with. The suggested pieces are photos of real clothes, dyed to the suggested colour.
+
+**Checks run**
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 146 of 147 passed in the full run on a nearly empty battery. The other is a speed limit (700 ms). It passed when its file ran alone |
+| Browser tests in Edge, production build | 75 of 77 passed in the full run. The photo upload ran out of time on the slowed laptop, and the itinerary test mixed local and UTC dates, which fails after midnight in India. With the date in the test corrected, both passed alone |
+| Ideas at 1440 and 390 px with the owner's five pieces | Looked at by eye. All 82 outfits drawn at 1440 px, no console errors |
+
+**Found and fixed while testing**
+
+| Fault | Fix |
+| --- | --- |
+| T-shirts and coats came out far too wide | Shoulder points moved out to the widest part of each garment |
+| Under-layers stuck out beside the top worn over them | Only the neck, the opening and a little of the hem are drawn |
+| Jackets hid the outfit below | They are worn open, with the front parted from the collar to the hem |
+| Pale jeans and shorts got hard dark patches when dyed | The strength of the folds is measured for each photo and evened out |
+| Shorts were drawn over the man's own long trousers | Shorts are shown without the man, and the page says why |
+| Faint lines across dark clothes | The pieces a garment is bent in overlap slightly more |
+
+**Limits:** the pictures show the look, not the fit. The suggested piece is one example of its kind, not a product. Photos are flat, so sleeves and shoulders can look a little stiff. Not tested on real phones, Safari or Firefox.
+
 ## Wardrobe planner without 3D, and ideas for new pieces, 27 December 2026
 
 **What changed:** the 3D person, the 3D studio, the 3D bag and the paid try-on are gone. New are the planner, Dress me, Ideas, stats by period, wishlist, moodboards, friends, shop links and changing several pieces at once. Old outfits, trips and pictures stay in the database.

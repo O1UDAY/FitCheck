@@ -20,7 +20,7 @@ function shadesFor(on: Item[], items: Item[], type: string, category: Category, 
   // Three greys are no choice, so every colour name comes once.
   const out: Shade[] = [], seen = new Set<string>(); for (const s of all) { const f = family(s.hex); if (!seen.has(f) && out.length < max) { seen.add(f); out.push(s); } } return out;
 }
-const KINDS: Record<Idea["group"], string[]> = { layer: ["Overshirt", "Cardigan", "Blazer", "Jacket", "Bomber", "Leather jacket", "Rain jacket", "Puffer", "Coat"], top: ["T-shirt", "Shirt", "Polo shirt", "Sweater", "Sweatshirt", "Hoodie", "Cardigan"], bottom: Object.keys(TYPES.bottoms), shoes: Object.keys(TYPES.footwear) };
+export const KINDS: Record<Idea["group"], string[]> = { layer: ["Overshirt", "Cardigan", "Blazer", "Jacket", "Bomber", "Leather jacket", "Rain jacket", "Puffer", "Coat"], top: ["T-shirt", "Shirt", "Polo shirt", "Sweater", "Sweatshirt", "Hoodie", "Cardigan"], bottom: Object.keys(TYPES.bottoms), shoes: Object.keys(TYPES.footwear) };
 const WARM = ["Sweater", "Sweatshirt", "Hoodie", "Cardigan", "Boots", "Hiking boots"], LIGHT = ["Shorts", "Sandals"], NOT_COLD = ["Overshirt", "Cardigan", "Blazer", "Rain jacket"], NOT_MILD = ["Puffer", "Coat"];
 /** How far a kind may be from the smartness of the other pieces. Dress shoes and suit trousers need company that is closer. */
 const suits = (type: string, c: Category, smart: number) => Math.abs(formal(type, c) - smart) <= (formal(type, c) >= 5 ? 2 : 2.6);

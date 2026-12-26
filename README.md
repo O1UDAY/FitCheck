@@ -10,7 +10,7 @@ A free digital wardrobe that dresses you from the clothes you already own. Insid
 - **Outfit builder:** arrange pieces as a collage, or try them on a photo of a person or of yourself.
 - **Packing:** upload an itinerary or describe a trip, and get an outfit for every activity and one small packing list.
 - **Stats:** what you wear most, what each wear costs, what gathers dust and what your clothes do not cover.
-- **Ideas for what to add:** pick clothes you own and see which kinds and colours of layers, tops, bottoms and shoes would go with them, and which few pieces would open the most new outfits.
+- **Ideas for what to add:** pick clothes you own and see which kinds and colours of layers, tops, bottoms and shoes would go with them, and which few pieces would open the most new outfits. Every suggestion is shown as a full outfit on a person, with your own clothes and a real photo of the suggested kind.
 - **Wishlist and moodboards:** save pieces from any shop, see how many outfits they make with your clothes, and collect ideas.
 - **Friends:** invite a friend by link, look through each other's clothes and make outfits for each other.
 
