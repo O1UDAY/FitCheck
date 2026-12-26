@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { slotOf, TYPES } from "@/lib/items";
 import { family } from "@/lib/style/colour";
 import { goesWith, worthAdding, type Idea } from "@/lib/style/ideas";
+import { dayNeed, suggest } from "@/lib/planner";
 import { item, wardrobe } from "./kit";
 const pink = item({ name: "Pink sweater", subcategory: "Sweater", colour: "#e3a9a8" }), brown = item({ name: "Brown sweater", subcategory: "Sweater", colour: "#4e2c18" }), zip = item({ name: "Green zip", subcategory: "Sweatshirt", colour: "#1d4a3c" }), jeans = item({ name: "Black jeans", category: "bottoms", subcategory: "Baggy jeans", colour: "#47474b" }), shoes = item({ name: "Air Force", category: "footwear", subcategory: "Sneakers", colour: "#f2f2f2" }), five = [pink, brown, zip, jeans, shoes];
 const ideas = (...a: Parameters<typeof goesWith>) => goesWith(...a).ideas, of = (l: Idea[], g: string) => l.filter(x => x.group === g), kinds = (l: Idea[], g: string) => of(l, g).map(x => x.type);
@@ -22,3 +23,4 @@ it("ranks what would open the most outfits, without repeating what is owned", ()
   const t = performance.now(); worthAdding(Array.from({ length: 300 }, (_, n) => item({ category: (["tops", "tops", "bottoms", "footwear"] as const)[n % 4], subcategory: ["T-shirt", "Shirt", "Jeans", "Sneakers"][n % 4], colour: "#" + ((n * 7919) % 0xffffff).toString(16).padStart(6, "0") }))); expect(performance.now() - t).toBeLessThan(700);
 });
 it("keeps smart and sporty apart", () => { const run = [item({ subcategory: "T-shirt", colour: "#ffffff" }), item({ category: "bottoms", subcategory: "Joggers", colour: "#333333" }), item({ category: "footwear", subcategory: "Running shoes", colour: "#ffffff" })]; expect(worthAdding(run).some(b => ["Coat", "Blazer", "Shirt", "Trousers", "Loafers"].includes(b.type))).toBe(false); });
+it("suggests two different tops for two days when there is one pair of jeans and one pair of shoes", () => { const wish = { activity: "sightseeing", favourites: false, rediscover: false }, one = suggest(five, dayNeed("2026-12-26", undefined, "sightseeing", undefined), wish, new Set(), new Set()).list[0], two = suggest(five, dayNeed("2026-12-27", undefined, "sightseeing", undefined), wish, new Set(one.ids), new Set()).list[0]; expect(two.key).not.toBe(one.key); });

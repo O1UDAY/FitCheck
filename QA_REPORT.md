@@ -9,11 +9,11 @@
 | Check | Result |
 | --- | --- |
 | TypeScript, ESLint | No errors |
-| Unit tests | 143 passed |
-| Browser tests in Edge, production build | Full run: 74 passed, 1 failed. The failing step was in the new Ideas test, which closed an activity that was already open. Corrected, and that test passed when run alone |
+| Unit tests | 145 passed |
+| Browser tests in Edge, production build | 76 passed, none failed |
 | Move between two databases (`npm run test:move`) | Passed |
 | Pictures of the pages at 1440 and 390 px, with the owner's five pieces | Looked at by eye, no console errors |
-| Live site after the update | Checked after publishing, so not recorded here |
+| Live site after the first update | All pages opened and the saved clothes were there. Showed the last fault in the list below |
 
 **Faults found and fixed in this round**
 
@@ -25,6 +25,7 @@
 | A name of 80 letters pushed Dress me off a phone screen | The columns could not shrink | Columns shrink and long names wrap |
 | The wishlist hid how many outfits a piece makes when something similar is owned | Only one of the two facts was shown | Both are shown |
 | Smart and sporty pieces were mixed in Ideas | The smartness value was read under a wrong name. Found by the type check | Fixed, with a test for it |
+| Planner offered the same outfit for today and tomorrow | Only planned clothes were avoided, not the ones suggested for today | Tomorrow also avoids what is suggested for today |
 
 **Limits**
 

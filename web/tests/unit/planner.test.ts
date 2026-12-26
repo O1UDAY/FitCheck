@@ -29,3 +29,7 @@ it("reads prices and product pages the way shops write them", () => {
   const page = `<title>x</title><script type="application/ld+json">{"@type":"Product","name":"Tee &amp; co","brand":"Acme","image":{"url":"/a.jpg"},"offers":{"lowPrice":"499","priceCurrency":"INR"}}</script>`; expect(readShop(page, "https://shop.test/p/1")).toEqual({ name: "Tee & co", brand: "Acme", price: 499, currency: "INR", image: "https://shop.test/a.jpg" });
   expect(readShop("<title>News</title>", "https://a.test")).toBeNull(); expect(readShop('<meta property="og:title" content="T"><meta property="og:image" content="javascript:alert(1)">', "https://a.test")).toBeNull();
 });
+it("offers another top tomorrow when only the tops differ", () => {
+  const few = wardrobe().filter((i, n, l) => i.category === "tops" ? ["Sweater", "Hoodie", "T-shirt"].includes(i.subcategory) : l.findIndex(x => x.category === i.category) === n), need = (d: string) => dayNeed(d, undefined, "sightseeing", undefined), one = suggest(few, need("2026-12-26"), wish, new Set(), new Set()).list[0], two = suggest(few, need("2026-12-27"), wish, new Set(one.ids), new Set()).list[0], tops = (ids: string[]) => ids.filter(i => few.find(x => x.id === i)!.category === "tops");
+  expect(tops(two.ids).some(i => one.ids.includes(i))).toBe(false);
+});
