@@ -1,5 +1,19 @@
 # Test report
 
+## Fitting room freeze and the other two poses, 26 December 2026
+
+| Fault | Cause | Fix | Retest |
+| --- | --- | --- | --- |
+| Opening the Fitting room on a phone screen blocked the page | The graphics card prepared every part of the 3D figure in one go, in the first drawing | Each part is drawn once in a single pixel, one per frame, before the figure is shown | On mains power the longest block fell from 0.79 to 0.19 seconds and no frame gap over 0.2 seconds was left. Not measured again on low battery or on a real phone |
+| Grey floor shadow around the shoes in outfit photos | Shoes were recoloured white before the person was cut out, so they melted into the pale floor | The edge is read before the shoes get their colour | Seen in all nine photos |
+| The toe was cut off in the Relaxed pose | The frame ended too high | The frame reaches the bottom of the photo | Seen |
+| Arrows on Home were tiny | The font draws those signs small | Drawn arrows | Tested |
+
+The Relaxed and Close poses were made with the real AI for all three tops. All nine photos were stored in the owner's account on the live site, and Home, Style advice and the pose buttons were checked there.
+
+Checks on mains power: 141 of 141 unit tests and the full browser suite pass, 92 of 92 with no rerun, including the phone menu test that was open yesterday. After the arrows were changed, the 8 photo tests and the phone menu test were run again and pass.
+
+
 ## Outfits on a real person, 25 December 2026
 
 | Fault | Cause | Fix |

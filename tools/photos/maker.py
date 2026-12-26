@@ -52,7 +52,7 @@ class Maker(TryOnPipeline):
 maker, people, bottoms, lock = None, {}, {}, threading.Lock()
 TALL = 1500  # Height of a finished photo.
 # Each pose: its picture, and the part of the scene that is kept.
-POSES = {"Front": ("person.png", (.21, .02, .79, .98)), "Relaxed": ("relaxed.png", (.21, .02, .79, .98)), "Close": ("pocket.png", (.12, .02, .88, 1))}
+POSES = {"Front": ("person.png", (.21, .02, .79, .98)), "Relaxed": ("relaxed.png", (.21, .02, .79, 1)), "Close": ("pocket.png", (.12, .02, .88, 1))}
 
 
 def cutout(img):
@@ -81,10 +81,11 @@ def restore(out, was):
     m = m * np.clip((40 - near) / 20, 0, 1); return a * (1 - m) + b * m
 
 
-def finish(out, pose):
+def finish(out, pose, plain=None):
     """The model without the background, framed the same way every time."""
     person, FRAME = people[pose], POSES[pose][1]; size = (round(TALL * person.width / person.height), TALL); a = restore(out, person.resize(size, Image.LANCZOS))
-    k = cutout(Image.fromarray(np.uint8(a))); k = np.clip((k - .3) / .6, 0, 1)[..., None]
+    # Pale shoes melt into the pale floor, so the edge is read from the photo before the shoes got their new colour.
+    k = cutout(Image.fromarray(np.uint8(a)) if plain is None else plain.resize(size, Image.LANCZOS)); k = np.clip((k - .3) / .6, 0, 1)[..., None]
     # The pale studio wall shows through half-covered edge pixels. Take it out again, or a light rim stays.
     wall = np.median(a[:60].reshape(-1, 3), 0); a = np.where(k > .02, np.clip((a - wall * (1 - k)) / np.maximum(k, .02), 0, 255), a)
     img = Image.fromarray(np.uint8(np.concatenate([a, k * 255], -1)), "RGBA"); w, h = size
@@ -116,8 +117,9 @@ def dress(top, bottom, colour, who=None, pose="Front"):
                 bottoms[key] = run(me, open_image(bottom), "bottoms")
             out = bottoms[key]
         if top: out = run(out, open_image(top), "tops")
+        plain = out
         if colour: out = shoes(out, colour)
-        out = Image.fromarray(np.uint8(restore(out, me))) if who else finish(out, pose)
+        out = Image.fromarray(np.uint8(restore(out, me))) if who else finish(out, pose, plain)
     print(f"Photo made in {time.time() - t0:.0f} s", flush=True); b = io.BytesIO(); out.save(b, "WEBP", quality=92); return b.getvalue()
 
 

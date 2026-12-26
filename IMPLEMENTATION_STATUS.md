@@ -13,7 +13,7 @@
 | Fitting room on your own photo, in 3D | Partially implemented | Front view only. Tried with one person's photos |
 | Fitting room, garment photos view: pose-aware preview, reshape, points | Implemented and verified | A preview from pictures, not a realistic render |
 | Outfit photos on a real person | Implemented and verified on one laptop | Made with FASHN VTON 1.5 by a program on the owner's computer. Finished photos are kept in the account. Tops and trousers are real, shoes only take the colour, accessories are not shown |
-| Poses of the person (Front, Relaxed, Close) | Implemented, Front verified with the real AI | The other two were tested in the site with a stand-in |
+| Poses of the person (Front, Relaxed, Close) | Implemented and verified with the real AI | Three tops with one pair of jeans |
 | Flipping through clothes on Home, outfit ideas on empty pages, crease smoothing | Implemented and verified | Deep folds are softened, not removed |
 | Realistic AI try-on through the paid FASHN service | Blocked by external dependency | Needs a paid FASHN key. Tested against a local stand-in only. The program above does the same for free on the owner's computer |
 | Sending email | Blocked by external dependency | Needs a Resend key. Failure handling is tested |

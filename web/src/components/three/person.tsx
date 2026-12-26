@@ -39,9 +39,18 @@ export async function buildPerson(f: Figure): Promise<THREE.Group> {
 }
 /** Lets the graphics card prepare in the background, so the page does not freeze. The library's own version of this fails when the page is left halfway. */
 export async function prepare({ gl, camera, scene }: { gl: THREE.WebGLRenderer; camera: THREE.Camera; scene: THREE.Scene }, person: THREE.Group, wanted: () => boolean = () => true) { try { gl.compile(person, camera, scene); for (const end = performance.now() + 20_000; wanted() && performance.now() < end && !gl.info.programs?.every(p => (p as unknown as { isReady(): boolean }).isReady());) await new Promise(r => setTimeout(r, 16)); } catch { /* it is then prepared while drawing */ } }
+/** Draws each part once inside a single pixel, one part per frame, so the first real picture does not hold up the page. Needs a prepared person. */
+async function warmUp({ gl, camera, scene }: { gl: THREE.WebGLRenderer; camera: THREE.Camera; scene: THREE.Scene }, person: THREE.Group, wanted: () => boolean) {
+  const parts: THREE.Object3D[] = []; person.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) parts.push(o); });
+  for (const part of parts) {
+    if (!wanted()) return;
+    try { parts.forEach(o => { o.visible = o === part; }); scene.add(person); gl.setScissor(0, 0, 1, 1); gl.setScissorTest(true); gl.shadowMap.needsUpdate = true; gl.render(scene, camera); } catch { return; /* it is then prepared while drawing */ } finally { gl.setScissorTest(false); person.removeFromParent(); parts.forEach(o => { o.visible = true; }); }
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
 export function Person({ figure, onReady }: { figure: Figure; onReady?: () => void }) {
   const [g, set] = useState<THREE.Group | null>(null), [err, setErr] = useState<Error | null>(null), get = useThree(s => s.get);
-  useEffect(() => { let on = true, mine: THREE.Group | null = null; buildPerson(figure).then(async x => { await prepare(get(), x, () => on); return x; }).then(x => { if (!on) return x.userData.dispose(); mine = x; set(x); onReady?.(); }, e => on && setErr(e)); return () => { on = false; const old = mine; if (old) setTimeout(() => old.userData.dispose(), 1500); }; /* the caller keeps the same figure object until something is changed */ }, [figure]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true, mine: THREE.Group | null = null; buildPerson(figure).then(async x => { await prepare(get(), x, () => on); await warmUp(get(), x, () => on); return x; }).then(x => { if (!on) return x.userData.dispose(); mine = x; set(x); onReady?.(); }, e => on && setErr(e)); return () => { on = false; const old = mine; if (old) setTimeout(() => old.userData.dispose(), 1500); }; /* the caller keeps the same figure object until something is changed */ }, [figure]); // eslint-disable-line react-hooks/exhaustive-deps
   // Shadows are drawn again only when the person changes.
   useEffect(() => { const s = get(); s.gl.shadowMap.needsUpdate = true; s.invalidate(); }, [g, get]);
   if (err) throw err; return g && <primitive object={g} />;
