@@ -14,7 +14,7 @@ function checkOrigin(req: Request) {
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) throw new HttpError(403, "This request did not come from the site.");
 }
-/** Two pictures of 15 MB or one 3D file of 25 MB, with some room. Larger requests are refused before they are read. */
+/** Two pictures of 15 MB, with some room. Larger requests are refused before they are read. */
 const MAX_BODY = 40 * 1024 * 1024;
 function checkSize(req: Request) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) throw new HttpError(413, "That upload is too large. A picture can be up to 15 MB.");

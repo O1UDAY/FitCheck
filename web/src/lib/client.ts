@@ -11,9 +11,9 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
   if (!r.ok) throw new ApiError(j.error || "That did not work. Try again.", r.status, j);
   return j as T;
 }
-/** Plans a trip. When the server cannot load a forecast, this browser fetches it from the weather service and sends it along. */
-export async function planTrip<T = unknown>(id: string, body: object = {}): Promise<T> {
-  const post = (extra: object) => api<T>(`trips/${id}/plan`, "POST", { ...body, ...extra });
+/** Asks the server for something that needs a forecast. When the server cannot load one, this browser fetches it from the weather service and sends it along. */
+export async function withForecast<T = unknown>(path: string, body: object = {}): Promise<T> {
+  const post = (extra: object) => api<T>(path, "POST", { ...body, ...extra });
   try { return await post({ canFetch: true }); }
   catch (e) {
     if (!(e instanceof ApiError) || e.status !== 424) throw e;
@@ -23,6 +23,9 @@ export async function planTrip<T = unknown>(id: string, body: object = {}): Prom
     return post({ forecasts: Object.fromEntries(got) });
   }
 }
+export const planTrip = <T = unknown>(id: string, body: object = {}) => withForecast<T>(`trips/${id}/plan`, body);
+/** The date where the visitor is, which can differ from the date on the server. */
+export const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 export const useApi = <T,>(path: string | null) => useSWR<T, ApiError>(path, (p: string) => api<T>(p), { revalidateOnFocus: false });
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture could not be loaded.")); i.src = src; });
 export const toBlob = (c: HTMLCanvasElement, type = "image/webp", q = 0.92) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("The picture could not be saved."))), type, q));

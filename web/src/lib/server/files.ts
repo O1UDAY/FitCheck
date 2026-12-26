@@ -36,12 +36,6 @@ export async function saveImage(userId: string, kind: string, file: Blob, { alph
 }
 /** For pictures that ship with this project. They are already clean, so they are stored as they are. */
 export async function saveOwnAsset(userId: string, kind: string, data: Buffer) { const m = await sharp(data).metadata(); return put(userId, kind, "webp", "image/webp", data, m.width, m.height); }
-export async function saveModel(userId: string, file: Blob) {
-  if (file.size > 25 * 1024 * 1024) throw new HttpError(413, "That 3D file is over 25 MB.");
-  const b = Buffer.from(await file.arrayBuffer());
-  if (b.length < 20 || b.toString("latin1", 0, 4) !== "glTF" || b.readUInt32LE(8) !== b.length) throw new HttpError(415, "That is not a valid GLB file.");
-  return put(userId, "model", "glb", "model/gltf-binary", b);
-}
 export async function readOwned(userId: string, id: string) {
   const f = await one<FileRow>("select id,path,mime,width,height from files where user_id=$1 and id=$2", [userId, id]);
   if (!f) return f;

@@ -8,14 +8,14 @@ async function own(p: Page, name: string, pic: string, data: object) { const r =
 const TEE = { category: "tops", subcategory: "T-shirt", colour: "#f1f0ec" }, JEANS = { category: "bottoms", subcategory: "Jeans", colour: "#2b3a55" };
 test("the wardrobe answers whether a piece is already owned", async ({ page }) => {
   await join(page.request, false); await own(page, "My white tee", "tee", TEE); await own(page, "My jeans", "jeans", JEANS);
-  await page.goto("/wardrobe"); await page.getByRole("link", { name: "Do I have it?" }).click(); await expect(page.getByRole("heading", { name: "What I own" })).toBeVisible();
+  await page.goto("/wardrobe"); await page.getByRole("link", { name: "Do I have it?" }).click(); await expect(page.getByRole("heading", { name: "Do I have it?" })).toBeVisible();
   await page.getByRole("button", { name: "Check", exact: true }).click(); await expect(page.getByText("Yes. You own this.")).toBeVisible(); await expect(page.getByRole("link", { name: /My white tee/ }).first()).toBeVisible();
-  await page.getByLabel("Kind").selectOption("footwear"); await expect(page.getByText("No. You do not own a")).toBeVisible(); await expect(page.getByRole("heading", { name: "2 pieces" })).toBeVisible(); await page.setViewportSize({ width: 390, height: 800 }); expect(await wide(page)).toBeLessThanOrEqual(0);
+  await page.getByLabel("Kind").selectOption("footwear"); await expect(page.getByText("No. You do not own a")).toBeVisible(); await page.setViewportSize({ width: 390, height: 800 }); expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 test("a lent piece is marked, stays out of outfits and comes back", async ({ page }) => {
   await join(page.request, false); const id = await own(page, "My white tee", "tee", TEE);
   await page.goto(`/wardrobe/${id}`); await page.getByRole("button", { name: "Not with me" }).click(); await expect(page.getByRole("button", { name: "It is back with me" })).toBeVisible(); expect((await items(page))[0].laundry).toBe("away");
-  await page.goto("/wardrobe/owned"); await expect(page.getByRole("heading", { name: "Not with you" })).toBeVisible(); await page.goto(`/wardrobe/${id}`); await page.getByRole("button", { name: "It is back with me" }).click(); await expect.poll(async () => (await items(page))[0].laundry).toBe("clean");
+  await page.goto("/stats"); await expect(page.getByRole("heading", { name: "Not with you" })).toBeVisible(); await page.goto(`/wardrobe/${id}`); await page.getByRole("button", { name: "It is back with me" }).click(); await expect.poll(async () => (await items(page))[0].laundry).toBe("clean");
 });
 test("a backup holds the clothes and puts them back", async ({ page }, info) => {
   await join(page.request, false); const id = await own(page, "My white tee", "tee", { ...TEE, brand: "=Home, \"sewn\"", price: 12.5 }); await own(page, "My jeans", "jeans", JEANS); const pts = { shL: [0.2, 0.1], shR: [0.8, 0.1] }, place = { to: pts, shadow: 0.4, light: 0, depth: 0.3, arms: true, neck: true }; expect((await page.request.post(`/api/studio/${id}`, { headers: O, multipart: { data: JSON.stringify({ from: pts }) } })).ok()).toBe(true); expect((await page.request.post(`/api/studio/${id}`, { headers: O, multipart: { side: "back", cutout: { name: "b.webp", mimeType: "image/webp", buffer: await cut("tee") } } })).ok()).toBe(true); expect((await page.request.put("/api/studio", { headers: O, data: { person: "man", places: [{ item_id: id, data: place }] } })).ok()).toBe(true);
@@ -37,8 +37,3 @@ test("scripts from outside are refused, and the site can be put on a phone", asy
   const m = await (await page.request.get("/manifest.webmanifest")).json(); expect(m.display).toBe("standalone"); for (const i of m.icons) expect((await page.request.get(i.src)).headers()["content-type"]).toBe("image/png");
 });
 test("a crash report is accepted, cleaned and limited", async ({ page }) => { const send = () => page.request.post("/api/oops", { headers: O, data: { place: "/home", message: "Broken for someone@example.test" } }); expect((await send()).ok()).toBe(true); let last = 200; for (let i = 0; i < 11; i++) last = (await send()).status(); expect(last).toBe(429); });
-test("the photo of an own garment is laid over the 3D body", async ({ page }) => {
-  const id = (await join(page.request, false), await own(page, "Red tee", "tee", { ...TEE, colour: "#ff0000" })); await page.goto(`/closet?wear=${id}`); const s = page.getByTestId("studio"); await expect(s).toHaveAttribute("data-ready", "true", { timeout: 40_000 }); await page.waitForTimeout(1500);
-  // The colour written down is red, but the picture shows a white tee, so the body must wear white.
-  const sharp = (await import("sharp")).default, b = await s.screenshot(), m = await sharp(b).metadata(), { data } = await sharp(b).extract({ left: Math.round(m.width / 2) - 10, top: Math.round(m.height * 0.36), width: 20, height: 20 }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); expect(data[0]).toBeGreaterThan(170); expect(data[1]).toBeGreaterThan(160);
-});

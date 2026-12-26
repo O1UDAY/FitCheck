@@ -1,5 +1,5 @@
 import { canvas } from "../client";
-import type { P, Pose, Skel } from "../fitting/warp";
+import type { P, Pose, Skel } from "./joints";
 
 /** Where the joints of a worn top go when it is laid out like a catalogue picture: shoulders level, body straight, sleeves hanging a little away from it. Every length stays as it was. */
 export function flatSkeleton(S: Skel): Skel {

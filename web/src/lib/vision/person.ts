@@ -1,5 +1,5 @@
 import { canvas } from "../client";
-import type { Pose } from "../fitting/warp";
+import type { Pose } from "./joints";
 type V = typeof import("@mediapipe/tasks-vision");
 // Names follow the picture: "l" is the side on the left of the photo.
 const IDX: Record<string, [number, number]> = { Shoulder: [12, 11], Elbow: [14, 13], Wrist: [16, 15], Hip: [24, 23], Knee: [26, 25], Ankle: [28, 27], Foot: [32, 31], Index: [20, 19], Ear: [8, 7] };

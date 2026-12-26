@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flatSkeleton, sideOf } from "@/lib/vision/lay";
 import { clearCollar, hemLine } from "@/lib/vision/person";
-import type { P, Pose, Skel } from "@/lib/fitting/warp";
+import type { P, Pose, Skel } from "@/lib/vision/joints";
 const len = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 describe("laying a worn top out straight", () => {
   it("levels the shoulders, hangs both sleeves the same and keeps the lengths", () => {

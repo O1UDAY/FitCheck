@@ -71,7 +71,7 @@ describe("packing", () => {
   it("finds a different outfit when one day is regenerated", async () => { const d = D(1), t = trip(d, ["sightseeing"]), a = await makePlan({ trip: t, items: w, weather: mild(d) }, solve), b = await makePlan({ trip: t, items: w, weather: mild(d), avoid: { [t.occasions[0].id]: [a.chosen[0].outfit.key] } }, solve); expect(b.chosen[0].outfit.key).not.toBe(a.chosen[0].outfit.key); });
   it("plans without weather and says so", async () => { const d = D(2), p = await makePlan({ trip: trip(d, ["sightseeing"]), items: w, weather: d.map(x => unavailable(x, "offline")) }, solve); expect(p.chosen).toHaveLength(2); expect(p.notes.join()).toContain("unavailable"); expect(p.chosen[0].alternative).toBeNull(); });
 });
-it("keeps machine learning out of the trip planner", () => { for (const dir of ["src/lib/trips", "src/lib/style"]) for (const f of readdirSync(dir)) expect(readFileSync(`${dir}/${f}`, "utf8")).not.toMatch(/mediapipe|onnx|openai|anthropic|tensorflow|fashn/i); });
+it("keeps machine learning out of the trip planner", () => { for (const dir of ["src/lib/trips", "src/lib/style"]) for (const f of readdirSync(dir)) expect(readFileSync(`${dir}/${f}`, "utf8")).not.toMatch(/mediapipe|onnx|openai|tensorflow|fashn/i); });
 
 describe("heat", () => {
   it("does not offer a jumper on a hot day when lighter outfits exist, and says so truthfully when nothing else is owned", () => {

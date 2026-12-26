@@ -16,9 +16,9 @@ export function Modal({ open, onClose, title, children, width }: { open: boolean
     {open && <><div className="flex items-start justify-between gap-6 mb-5"><h2>{title}</h2><button className="lnk shrink-0" onClick={onClose}>Close</button></div>{children}</>}
   </dialog>;
 }
-export function Confirm({ ask, onClose }: { ask: { title: string; text: string; yes: string; run: () => Promise<unknown> } | null; onClose: () => void }) {
+export function Confirm({ ask, more, onClose }: { ask: { title: string; text: string; yes: string; /** For a step that takes nothing away. */ good?: boolean; run: () => Promise<unknown> } | null; more?: ReactNode; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
-  return <Modal open={!!ask} onClose={onClose} title={ask?.title ?? ""} width={460}><p className="mb-6">{ask?.text}</p><div className="flex gap-4 flex-wrap"><button className="btn bad" disabled={busy} onClick={async () => { setBusy(true); try { await ask!.run(); onClose(); } catch (e) { toast(e); } setBusy(false); }}>{ask?.yes}</button><button className="lnk" onClick={onClose}>Keep it</button></div></Modal>;
+  return <Modal open={!!ask} onClose={onClose} title={ask?.title ?? ""} width={460}><p className="mb-6">{ask?.text}</p><div className="flex gap-4 flex-wrap"><button className={`btn ${ask?.good ? "" : "bad"}`} disabled={busy} onClick={async () => { setBusy(true); try { await ask!.run(); onClose(); } catch (e) { toast(e); } setBusy(false); }}>{ask?.yes}</button>{more}<button className="lnk" onClick={onClose}>{ask?.good ? "Not now" : "Keep it"}</button></div></Modal>;
 }
 export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) { return <div className="panel py-14 text-center grid justify-items-center gap-3"><h2>{title}</h2><p className="mid max-w-[46ch]">{text}</p><div className="flex gap-4 flex-wrap justify-center mt-3">{children}</div></div>; }
 export function Problem({ error, retry }: { error: Error; retry: () => void }) { return <div className="panel grid gap-3 justify-items-start" role="alert"><h2>This did not load</h2><p>{error.message}</p><button className="btn" onClick={retry}>Try again</button></div>; }

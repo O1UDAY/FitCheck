@@ -3,10 +3,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { report } from "@/lib/report";
 import { Go } from "./go";
-export const NAV: [string, string][] = [["/", "Home"], ["/wardrobe", "Personal wardrobe"], ["/fitting", "Fitting room"], ["/closet", "3D studio"], ["/builder", "Outfit builder"], ["/lookbooks", "Lookbooks"], ["/style", "Style advice"], ["/trips", "Trips"], ["/account", "Account"]];
-const MAIN = ["/", "/wardrobe", "/fitting", "/trips"];
+export const NAV: [string, string][] = [["/", "Planner"], ["/wardrobe", "Personal wardrobe"], ["/dress", "Dress me"], ["/ideas", "Ideas"], ["/builder", "Outfit builder"], ["/trips", "Packing"], ["/stats", "Stats"], ["/friends", "Friends"], ["/account", "Account"]];
+const MAIN = ["/", "/wardrobe", "/dress", "/trips"], INSIDE = ["/lookbooks", "/wishlist", "/moodboards"];
 export function Shell({ children }: { children: React.ReactNode }) {
-  const at = usePathname(), [more, setMore] = useState(false), on = (h: string) => (h === "/" ? at === "/" : at.startsWith(h)), cur = (h: string) => (on(h) ? { "aria-current": "page" as const } : {});
+  const at = usePathname(), [more, setMore] = useState(false), on = (h: string) => (h === "/" ? at === "/" : at.startsWith(h) || (h === "/wardrobe" && INSIDE.some(i => at.startsWith(i)))), cur = (h: string) => (on(h) ? { "aria-current": "page" as const } : {});
   useEffect(() => { document.body.classList.add("in"); return () => document.body.classList.remove("in"); }, []);
   useEffect(() => { const e = (x: ErrorEvent) => report(x.message), p = (x: PromiseRejectionEvent) => report(x.reason instanceof Error ? x.reason.message : String(x.reason)); addEventListener("error", e); addEventListener("unhandledrejection", p); return () => { removeEventListener("error", e); removeEventListener("unhandledrejection", p); }; }, []);
   return <>

@@ -1,5 +1,37 @@
 # Test report
 
+## Wardrobe planner without 3D, and ideas for new pieces, 27 December 2026
+
+**What changed:** the 3D person, the 3D studio, the 3D bag and the paid try-on are gone. New are the planner, Dress me, Ideas, stats by period, wishlist, moodboards, friends, shop links and changing several pieces at once. Old outfits, trips and pictures stay in the database.
+
+**Checks run**
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 143 passed |
+| Browser tests in Edge, production build | Full run: 74 passed, 1 failed. The failing step was in the new Ideas test, which closed an activity that was already open. Corrected, and that test passed when run alone |
+| Move between two databases (`npm run test:move`) | Passed |
+| Pictures of the pages at 1440 and 390 px, with the owner's five pieces | Looked at by eye, no console errors |
+| Live site after the update | Checked after publishing, so not recorded here |
+
+**Faults found and fixed in this round**
+
+| Fault | Cause | Fix |
+| --- | --- | --- |
+| Rain without a raincoat left the planner empty and blamed clean clothes | An unmet rule stopped all suggestions | Outfits still come, and the missing piece is named |
+| Shuffle could show the same outfit twice in a row | Pieces that are not shown made two outfits look different | Outfits are compared by what is visible |
+| Wardrobe and try-on lost their layout | Their styles were removed together with the 3D styles | Styles restored, pages checked by eye |
+| A name of 80 letters pushed Dress me off a phone screen | The columns could not shrink | Columns shrink and long names wrap |
+| The wishlist hid how many outfits a piece makes when something similar is owned | Only one of the two facts was shown | Both are shown |
+| Smart and sporty pieces were mixed in Ideas | The smartness value was read under a wrong name. Found by the type check | Fixed, with a test for it |
+
+**Limits**
+
+- Ideas are kinds and colours, not products. They judge colour, layers and how smart a piece is, not cut, size or fabric.
+- Shop links were tested with a local test shop. Large shops can refuse automatic visits.
+- The bookmark button, sharing from a phone, real phones, Safari and Firefox were not tested.
+
 ## Outfit builder without AI, on a real photograph, 26 December 2026
 
 **What was there:** the builder drew a 3D figure and laid the garment photo over a ready-made shape. That is why the person and the clothes looked artificial.
@@ -414,7 +446,7 @@ Checked: the source code (`calendar.tsx` and `activity.tsx` were read in full on
 - Root cause: The page had become a three-column overview.
 - Fix: Lit studio panel, larger heading, dashed chalk line and large garment pictures, as in the template.
 - Retest: Checked by eye at 1440 and 390 px
-- Pictures: [before](qa/before/home-1440.png), [after](qa/screenshots/home-1440.png)
+- Picture: [before](qa/before/home-1440.png). The page itself was replaced on 26 December 2026
 
 #### A-13, API, P3
 

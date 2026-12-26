@@ -10,7 +10,7 @@ export type Candidate = { ids: string[]; key: string; score: number; parts: Reco
 export type Gap = { rule: string; label: string; why: string; missing: string };
 type T = { item: Item } & ReturnType<typeof traits>;
 
-const IS: Record<Item["laundry"], string> = { clean: "clean", dirty: "dirty", washing: "in the wash", away: "not with you" };
+const IS: Record<Item["laundry"], string> = { clean: "clean", dirty: "dirty", washing: "in the wash", away: "not with you", stored: "packed away", gone: "no longer yours" };
 const CORE: Slot[] = ["base", "shirt", "mid", "outer", "bottom", "shoes"];
 /** Below this many clean T-shirts and shirts, pullovers count as tops of their own. */
 const FEW_TOPS = 3;

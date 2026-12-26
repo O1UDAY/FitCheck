@@ -6,9 +6,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
+  // Addresses from before the site was simplified.
+  async redirects() { return [["/fitting", "/builder"], ["/closet", "/dress"], ["/style", "/dress"], ["/outfits", "/lookbooks"]].map(([source, destination]) => ({ source, destination, permanent: false })); },
   async headers() {
     // Kept for a day, then shown at once while a newer copy is fetched. The tools must match the installed version, so they are only kept for the day.
-    return [{ source: "/garments/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }] }, { source: "/:tool(models|ort|mediapipe)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] }, { source: "/models/isnet-2.bin", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, { source: "/body/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
+    return [{ source: "/garments/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }] }, { source: "/:tool(models|ort|mediapipe)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] }, { source: "/models/isnet-2.bin", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },

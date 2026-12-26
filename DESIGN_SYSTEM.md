@@ -4,7 +4,7 @@ One set of components, six looks. A look is a block of tokens at the top of `web
 
 | Look | Template | Character | Display type |
 | --- | --- | --- | --- |
-| `gallery` | Framer fashion templates, as inspiration | Warm off-white field, very large tight headings, black pill buttons, the figure in front of the headline | Archivo |
+| `gallery` | Framer fashion templates, as inspiration | Warm off-white field, very large tight headings, black pill buttons | Archivo |
 | `atelier` | A, Luxury Fashion Atelier | Stone paper, charcoal ink, tailor's-chalk blue, square corners | Libre Caslon |
 | `cyber` | B, Futuristic Cyber Fashion Studio | Graphite, chrome, ice-blue accent | Krona One |
 | `board` | C, Pinterest Outfit Board | Pinboard tan, white card, berry accent, round corners | Bricolage Grotesque |
@@ -27,6 +27,8 @@ One set of components, six looks. A look is a block of tokens at the top of `web
 - Any text on a tile uses `--tile-ink`. Browser tests check contrast of 4.5 to 1 (3 to 1 for large type) in all six looks.
 - `.grid` defaults to one column that may shrink, so a sideways list never widens a phone page.
 
-## 3D bag studios
+## Outfits
 
-Linen table, Night studio and Daylight hall change the surface, light, leather and metal. The choice is kept in the browser. They are the three design previews that the trip brief asked for.
+- An outfit is shown as a collage: top at the upper left, trousers on the right, shoes at the lower left. With a jacket or two tops, the pieces overlap like clothes laid out on a bed.
+- Dress me stacks the parts in the order they are worn. Neighbouring pieces are faint, so it is clear that there is more to either side.
+- A photo of a person appears only in "Try on". There are no 3D figures.

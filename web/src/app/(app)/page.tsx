@@ -1,3 +1,3 @@
-import { Home } from "@/components/home";
-export const metadata = { title: "Home" };
-export default function Page() { return <Home />; }
+import { Planner } from "@/components/planner";
+export const metadata = { title: "Planner" };
+export default function Page() { return <Planner />; }

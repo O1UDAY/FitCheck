@@ -12,6 +12,7 @@ import { around, suggest } from "@/lib/vision/classify";
 import { family } from "@/lib/style/colour";
 import { BrushTool, CropTool, fullMask } from "./cutout-editor";
 import { blank, ItemForm, type Draft } from "./item-form";
+import { readLink } from "@/lib/shop-link";
 import { useUnsaved } from "@/lib/unsaved";
 import { Pick, toast } from "./ui";
 type Piece = WornPart | "Everything";
@@ -41,13 +42,16 @@ export function AddItems() {
       if (get(k) && !get(k)!.touched) put(k, { other: s?.or, draft: d, hint: s ? "Suggested from the picture. Please check it." : "The picture gave no clear type. Please choose one." }); }
     put(k, { state: "ready" });
   };
-  const add = (files: Iterable<File>) => {
+  const add = (files: Iterable<File>, known: Partial<Draft> = {}) => {
     const list = [...files]; if (!list.length) return;
-    for (const file of list.slice(0, 40)) { const j: Job = { key: ++key, file, turn: 0, crop: FULL, draft: blank(), touched: false, hint: "", state: "reading", error: "", warn: "", similar: [] }; live.current = [...live.current, j]; setAt(a => a ?? j.key);
+    for (const file of list.slice(0, 40)) { const j: Job = { key: ++key, file, turn: 0, crop: FULL, draft: blank(known), touched: false, hint: "", state: "reading", error: "", warn: "", similar: [] }; live.current = [...live.current, j]; setAt(a => a ?? j.key);
       // One picture at a time keeps slower devices responsive.
       chain.current = chain.current.then(async () => { if (!get(j.key)) return; try { put(j.key, { bmp: await decode(file) }); await cut(j.key); } catch (e) { put(j.key, { state: "error", error: (e as Error).message }); } }); }
     if (list.length > 40) toast("40 pictures were added. Add the rest after these are saved."); sync();
   };
+  const [links, setLinks] = useState(""), [reading, setReading] = useState("");
+  /** One shop link on each line. What cannot be read stays in the box. */
+  const addLinks = async () => { const all = links.split(/\s+/).filter(Boolean).slice(0, 20), left: string[] = []; for (const [n, u] of all.entries()) { setReading(all.length > 1 ? `Opening page ${n + 1} of ${all.length}` : "Opening the shop page"); try { const r = await readLink(u); if (!r.file) throw new Error("That page has no picture to use."); add([r.file], { name: r.name.slice(0, 80), brand: r.brand, price: r.price }); } catch (e) { left.push(u); toast(e); } } setLinks(left.join("\n")); setReading(""); };
   const save = async (k: number) => {
     const j = get(k); if (!j?.src || !j.mask) return false; if (!j.draft.name.trim()) { setAt(k); toast("Give this piece a name first."); return false; }
     put(k, { state: "saving", error: "" });
@@ -63,8 +67,9 @@ export function AddItems() {
     <div className={`panel grid gap-4 justify-items-center text-center ${jobs.length ? "!py-5" : "py-16"}`} style={{ outline: over ? "3px dashed var(--accent)" : "1.5px dashed var(--mid)", outlineOffset: -8 }}>
       {!jobs.length && <><h2>Photograph one piece at a time</h2><p className="mid max-w-[54ch]">Lay it flat or hang it, in daylight, against a plain wall. Pictures are cut out on this device before anything is saved.</p></>}
       <div className="flex flex-wrap gap-3 justify-center"><label className="btn focus-within:outline-2 outline-[var(--accent)] outline-offset-4">Choose pictures<input className="sr-only" type="file" accept="image/*" multiple onChange={e => { add(e.target.files ?? []); e.target.value = ""; }} /></label><label className="btn line focus-within:outline-2 outline-[var(--accent)] outline-offset-4">Take a photo<input className="sr-only" type="file" accept="image/*" capture="environment" onChange={e => { add(e.target.files ?? []); e.target.value = ""; }} /></label></div>{!jobs.length && <p className="mid text-sm">Or drop pictures anywhere on this page.</p>}{!plain && <button className="lnk" onClick={() => setPlain(blank())}>Add a piece without a picture</button>}
+      <form className="grid gap-3 w-full max-w-[640px] text-left border-t border-[var(--line)] pt-5 mt-2" onSubmit={e => { e.preventDefault(); addLinks(); }}><label className="field">Bought it online? Paste the shop links, one on each line<textarea rows={2} value={links} onChange={e => setLinks(e.target.value)} /></label><button className="btn line justify-self-start" disabled={!!reading || !links.trim()}>{reading || "Get them from the shop"}</button></form>
     </div>
-    {plain && <form className="panel grid gap-6 mt-6" onSubmit={e => { e.preventDefault(); savePlain(); }}><h2>A piece without a picture</h2><p className="mid max-w-[60ch]">Advice and trips use it like any other piece. The fitting room and the 3D room need a picture, which you can add later.</p><ItemForm value={plain} onChange={setPlain} /><div className="flex gap-5 items-center"><button className="btn" disabled={busy}>Save piece</button><button type="button" className="lnk" onClick={() => setPlain(null)}>Discard</button></div></form>}
+    {plain && <form className="panel grid gap-6 mt-6" onSubmit={e => { e.preventDefault(); savePlain(); }}><h2>A piece without a picture</h2><p className="mid max-w-[60ch]">Outfits and trips use it like any other piece. Trying it on needs a picture, which you can add later.</p><ItemForm value={plain} onChange={setPlain} /><div className="flex gap-5 items-center"><button className="btn" disabled={busy}>Save piece</button><button type="button" className="lnk" onClick={() => setPlain(null)}>Discard</button></div></form>}
     {jobs.length > 0 && <div className="flex gap-3 overflow-x-auto py-5" role="group" aria-label="Pictures">{jobs.map(x => <button key={x.key} onClick={() => { setAt(x.key); setTool("Result"); }} aria-pressed={x.key === at} className="w-[104px] shrink-0 text-left text-[13px]"><span className="tile h-[112px]" style={{ outline: x.key === at ? "2.5px solid var(--accent)" : "none", outlineOffset: -2 }}>{x.preview ? <img src={x.preview} alt="" /> : <span className="sk absolute inset-0" />}</span><span className="block mt-1 truncate">{x.draft.name || x.file.name}</span><span className={x.state === "error" ? "err" : "mid"}>{{ reading: "Reading", cutting: "Cutting out", ready: "Ready to save", saving: "Saving", saved: "Saved", error: "Not usable" }[x.state]}</span></button>)}</div>}
     {j && <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-8 items-start">
       <div className="panel lg:sticky lg:top-4 grid gap-4">{j.state === "error" ? <div className="grid gap-4 justify-items-start"><p className="err" role="alert">{j.error}</p><button className="btn line" onClick={() => { live.current = live.current.filter(x => x.key !== j.key); setAt(live.current[0]?.key ?? null); sync(); }}>Remove this file</button></div> : <>
