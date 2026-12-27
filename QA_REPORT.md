@@ -1,5 +1,20 @@
 # Test report
 
+## Itineraries made as slides, 27 December 2026
+
+**What was wrong:** a PDF made as slides was read line by line. Its overview page landed on day 1, and labels such as MORNING or NIGHT STAY, which stand on lines of their own, were lost.
+
+**What changed:** `web/src/lib/trips/slides.ts` reads such files. Each page with a day heading is one day, and each label owns the title and note below it. Overviews, lists of notes and closing pages are left out. Long drives become travel, and a night stay sets the town. Other itineraries go through the usual reader as before. Caves and root bridges now count as hiking, a hill station no longer counts as travel.
+
+| Check | Result |
+| --- | --- |
+| A real nine-day PDF of 14 slides, kept out of this repository | All days, 15 activities and parts of the day right. All eight stops found on the real map service |
+| TypeScript, ESLint | No errors |
+| Unit tests | 147 of 147 passed, 7 of them new, with an invented slide deck |
+| Browser tests in Edge, production build | 77 of 77 passed in one run |
+
+**Limits:** a slide file needs day headings such as "Day 2" and labels for the parts of the day. A file with dates only, or with its words inside pictures, is not covered by this.
+
 ## The name FitCheck, 27 December 2026
 
 **What changed:** the site is called FitCheck in the header, browser tab, login page, invitations, the save button for shops and when installed on a phone. The word on the login page was made smaller so it fits. Backups now hold `fitcheck.json`. Older ones with `toile.json` still open, and there is a test for both.

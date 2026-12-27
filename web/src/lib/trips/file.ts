@@ -44,6 +44,6 @@ export async function pdfText(data: Uint8Array) {
   };
   const pages: [Obj, string][] = [], seen = new Set<number>(), tree = (id: number, res: string) => { const o = objs.get(id); if (!o || seen.has(id) || pages.length > 200) return; seen.add(id); const r = val(o.d, "Resources") || res; if (/\/Kids/.test(o.d)) for (const k of val(o.d, "Kids").matchAll(/(\d+)\s+\d+\s+R/g)) tree(+k[1], r); else pages.push([o, r]); };
   for (const o of objs.values()) if (/\/Type\s*\/Catalog/.test(o.d)) tree(+(o.d.match(/\/Pages\s+(\d+)/)?.[1] ?? 0), ""); if (!pages.length) for (const o of objs.values()) if (/\/Type\s*\/Page(?!s)/.test(o.d)) pages.push([o, val(o.d, "Resources")]);
-  for (const [p, r] of pages) { const c = p.d.match(/\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/)?.[1] ?? "", one = ref(c.match(/^(\d+)/)?.[1]), list = c[0] === "[" ? c : one && !one.s ? one.d : c; run([...list.matchAll(/(\d+)\s+\d+\s+R/g)].map(x => { const s = ref(x[1])?.s; return s ? latin(s) : ""; }).join("\n"), r, 0); out.push("\n\n"); }
+  for (const [p, r] of pages) { const c = p.d.match(/\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/)?.[1] ?? "", one = ref(c.match(/^(\d+)/)?.[1]), list = c[0] === "[" ? c : one && !one.s ? one.d : c; run([...list.matchAll(/(\d+)\s+\d+\s+R/g)].map(x => { const s = ref(x[1])?.s; return s ? latin(s) : ""; }).join("\n"), r, 0); out.push("\n\f\n"); /* marks the end of a page */ }
   return out.join("").replace(/\u0000/g, "").replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n");
 }
