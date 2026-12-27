@@ -5,7 +5,7 @@
 - **Model:** a logistic regression per account over colours, kinds, fits, patterns and pairs. It learns from worn, planned and saved outfits, the wishlist, and what was turned down.
 - **Does it learn:** four simulated people with a hidden taste, one choice in ten wrong. For two outfits it had not seen, it picked the one that person would prefer 78 to 89% of the time after 40 choices. The average was 73% after 8 choices and 88% after 80. Guessing gives 50%.
 - **Limits checked:** taste moves an outfit by at most 10 points, owning many pieces of one colour is not read as liking it, and without choices the results are the same as before outside a trend season.
-- **Trends:** checked against three published reports. The list stops counting after 15 March 2027.
+- **Trends:** checked against three published reports. The first live check showed cream tagged as camel and burgundy as fashionable red. Both are fixed, and the 10 suggestion tests passed again. The list stops counting after 15 March 2027.
 - **Tests:** 175 of 175 unit tests and 87 of 87 browser tests passed. The new browser test covers learning, separate accounts, bringing back a refused piece and the reset.
 - **Not covered:** real people over weeks. The simulated people choose more consistently than real ones, so expect lower figures in use.
 
