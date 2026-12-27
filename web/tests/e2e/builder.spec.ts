@@ -14,10 +14,12 @@ test("an outfit lies on the canvas piece by piece, and stays that way after savi
   await page.goto(`/builder?items=${[i.knit, i.jeans, i.shoes].join()}`); await expect(count(page)).toHaveCount(3); await expect(page.getByRole("button", { name: "Try on" })).toHaveCount(0);
   // Each piece is whole and inside the canvas, and they lie beside each other.
   const b = (await canvas(page).boundingBox())!, box = async (n: string) => (await on(page, n).boundingBox())!; for (const n of ["Knit", "Jeans", "Trainers"]) { const o = await box(n); expect(o.x).toBeGreaterThanOrEqual(b.x - 1); expect(o.y).toBeGreaterThanOrEqual(b.y - 1); expect(o.x + o.width).toBeLessThanOrEqual(b.x + b.width + 1); expect(o.y + o.height).toBeLessThanOrEqual(b.y + b.height + 1); }
+  // The canvas and its buttons fit on a low laptop screen.
+  await page.setViewportSize({ width: 1440, height: 695 }); await page.evaluate(() => scrollTo(0, 0)); await expect(page.getByRole("button", { name: "Save outfit" })).toBeInViewport({ ratio: 1 }); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200); Object.assign(b, await canvas(page).boundingBox());
   const k = await box("Knit"), s = await box("Trainers"), j = await box("Jeans"); expect(k.y + k.height / 2).toBeLessThan(j.y + j.height / 2); expect(s.x + s.width / 2).toBeLessThan(j.x + j.width / 2);
   await drag(page, await mid(on(page, "Trainers")), { x: b.x + b.width * 0.3, y: b.y + b.height * 0.7 }); const was = await on(page, "Trainers").getAttribute("style");
   await page.getByRole("button", { name: "Save outfit" }).click(); await page.getByRole("dialog").getByLabel("Name").fill("Flat"); await page.getByRole("dialog").getByRole("button", { name: "Save outfit" }).click(); await expect(page.getByText("Outfit saved.")).toBeVisible(); await expect(page).toHaveURL(/outfit=/);
-  await page.reload(); await expect(count(page)).toHaveCount(3); expect((await on(page, "Trainers").getAttribute("style"))!.match(/left: [\d.]{4}/)![0]).toBe(was!.match(/left: [\d.]{4}/)![0]);
+  await page.reload(); await expect(count(page)).toHaveCount(3); const left = (t: string | null) => parseFloat(t!.split("left:")[1]); expect(left(await on(page, "Trainers").getAttribute("style"))).toBeCloseTo(left(was), 1);
   expect(asked.filter(u => /^\/(ort|models|mediapipe|body|people)\/|tryon|looks|api\/studio/.test(u))).toEqual([]);
 });
 test("the arrows show whole outfits, and the canvas can be cleared and brought back", async ({ page }) => {

@@ -10,7 +10,7 @@
 | --- | --- |
 | TypeScript, ESLint | No errors |
 | Unit tests | 138 of 138 passed |
-| Browser tests in Edge, production build | 77 of 77 passed in one run |
+| Browser tests in Edge, production build | 77 of 77 passed in one run. Afterwards the canvas of the builder was made to fit low laptop screens, and the 15 tests of the builder and the planner passed again |
 | Planner, Dress me, Ideas and Outfit builder at 1440 and 390 px | Looked at by eye with the owner's five pieces, no console errors, nothing wider than the screen |
 
 **Found while testing:** three tests failed in the first full run, because they looked for the links and drawings that were removed. They now check the canvas.
