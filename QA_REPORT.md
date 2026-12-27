@@ -1,5 +1,30 @@
 # Test report
 
+## Learning from what many people wear, 27 December 2026
+
+**Source:** the photo labels of Fashionpedia (CC BY 4.0). Of 46,781 photos, 18,021 of the training photos show one person with a top and a bottom that could be read. For each piece its kind and main colour were read, and then only how often two marks meet, compared with chance, was kept. No photo, face or name is in the project.
+
+**Score:** how often the outfit that someone really wore is ranked above a random mix of pieces from other photos, on photos held back from counting. 50% is guessing.
+
+| | Colour rules | Learned pairs alone |
+| --- | --- | --- |
+| Whole outfits, 18,021 | 48.5% | 65.3% |
+| Everyday clothes, 6,539 | 48.7% | 58.3% |
+| Outfits without two pieces of one colour, 2,737 | 47.7% | 57.6% |
+| One accessory, 9,883 | 47.4% | 58.0% |
+
+On the site both count, and the learned part can move an outfit by at most 8 points. Mixed like that, everyday clothes reached 56.5% with a slightly larger table.
+
+**Found while checking:** at first the table said that blue with beige is rare. Warm light in a photo tints everything in it. The tint is now removed before colours are read. Suits and sets also made "same colour" the strongest pair of all, so that is capped.
+
+**Also new:** outfits put together by hand in a trip teach a person's taste. Automatic ones do not. People can choose to share their own combinations as numbers. It is off at first, needs 5 people, and a pair counts only when 3 of them wear it.
+
+**Speed:** the new part adds about 3 ms to a round of suggestions on a laptop.
+
+**Defect found (medium):** one trip was not planned within 40 seconds in two full test runs, but took seconds on its own. The solver ran at the lowest priority and got no turn while photo cutouts used the whole processor. It now runs at low priority. The same overlap then passed in 3.7 seconds.
+
+**Tests:** 182 of 182 unit tests and 89 of 89 browser tests passed.
+
 ## Trip planning no longer blocks the server, and an outfit dataset that was not kept, 27 December 2026
 
 **Defect (high):** the live site was restarted twice while a trip was changed several times in a row. The host's log said "HTTP health check failed (timed out after 5 seconds)". Planning built the outfits for every activity in one go, and the server could not answer anybody else meanwhile.

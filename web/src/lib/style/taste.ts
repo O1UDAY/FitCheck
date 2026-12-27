@@ -1,5 +1,6 @@
 import { slotOf, type Item } from "../items";
 import { family, lch, NEUTRAL } from "./colour";
+import { joins, type Pairs } from "./people";
 import { trendsIn } from "./trends";
 /** A small model of one person's taste. It is a logistic regression over simple marks of an outfit, such as its colours, kinds and which of them are worn together.
  *  It learns from that person's own choices only, and is compared with random mixes from the same wardrobe. Without that, owning ten blue shirts would look like loving blue. */
@@ -7,7 +8,7 @@ export type Bit = Pick<Item, "category" | "subcategory" | "colour" | "pattern" |
 /** One choice. `age` is in days: older choices count less, because taste changes. */
 export type Choice = { pieces: Bit[]; good: boolean; weight: number; age: number };
 export type Model = { /** How many choices it has seen. */ n: number; w: Record<string, number> };
-export type Taste = Model & { /** Suggested pieces that were turned down, as type|colour. */ skipped: string[] };
+export type Taste = Model & { /** Suggested pieces that were turned down, as type|colour. */ skipped: string[]; /** What people here who agreed to share wear together. Only there once enough of them do. */ crowd?: Pairs };
 const CORE = ["base", "shirt", "mid", "outer", "bottom", "shoes"], HALF_LIFE = 180, ROUNDS = 40, SLOW = 10;
 const tone = (hex: string) => { const { L, C } = lch(hex); return C > 32 && !NEUTRAL.has(family(hex)) ? "bright" : L > 70 ? "light" : L < 34 ? "dark" : "mid"; };
 type Marks = { solo: string[]; colour: string; type: string; slot: string };
@@ -51,4 +52,4 @@ export function learned(m: Model | undefined, max = 6) {
 export function likedIn(m: Model | undefined, pieces: Bit[]) { return !m || m.n < FEW ? [] : [...new Set(pieces.flatMap(p => marksOf(p).solo))].filter(k => (m.w[k] ?? 0) > CLEAR && say(k)).sort((a, b) => m.w[b] - m.w[a]).slice(0, 2).map(say); }
 export type Like = (piece: Bit, on: Item[]) => number;
 /** How much better or worse a piece that is not owned fits this person and the season. A piece that was turned down never comes back until the taste is reset. */
-export const liking = (t: Taste | undefined, date: string): Like => { const no = new Set(t?.skipped ?? []); return (p, on) => no.has(`${p.subcategory}|${p.colour}`) ? -Infinity : 0.2 * (0.7 * lean(t, [p]) + 0.3 * lean(t, [...on, p])) + (trendsIn(date, [p]).length ? 0.04 : 0); };
+export const liking = (t: Taste | undefined, date: string): Like => { const no = new Set(t?.skipped ?? []); return (p, on) => no.has(`${p.subcategory}|${p.colour}`) ? -Infinity : 0.2 * (0.7 * lean(t, [p]) + 0.3 * lean(t, [...on, p])) + (on.length ? 0.1 * joins(p, on, t?.crowd) : 0) + (trendsIn(date, [p]).length ? 0.04 : 0); };

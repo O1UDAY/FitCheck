@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import type { Item } from "@/lib/items";
+import { dayNeed, offer } from "@/lib/planner";
+import { countPairs, joins, oftenWorn, PHOTO_COUNT, together } from "@/lib/style/people";
+import { judge } from "@/lib/style/score";
+import { liking } from "@/lib/style/taste";
+import { item } from "./kit";
+const C = { white: "#f4f3ef", black: "#1b1b1d", navy: "#232c45", beige: "#c8b08c", brown: "#6a4630", olive: "#5d6140", red: "#8b1f2b" }, NAMES = Object.keys(C) as (keyof typeof C)[];
+const tee = (c: keyof typeof C) => item({ colour: C[c] }), jeans = (c: keyof typeof C) => item({ category: "bottoms", subcategory: "Jeans", colour: C[c] }), shoes = (c: keyof typeof C) => item({ category: "footwear", subcategory: "Sneakers", colour: C[c] }), belt = (c: keyof typeof C) => item({ category: "accessories", subcategory: "Belt", colour: C[c] });
+let s = 5; const roll = (n: number) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return Math.floor((s / 4294967296) * n); };
+/** People who wear red with olive more than chance, and match the belt to the shoes. */
+const crowd = (n: number, outfits = 1) => Array.from({ length: n }, () => Array.from({ length: outfits }, () => { const t = NAMES[roll(7)], b = t === "red" && roll(3) ? "olive" : NAMES[roll(7)], f = NAMES[roll(7)]; return [tee(t), jeans(b), shoes(f), belt(roll(4) ? f : NAMES[roll(7)])]; }));
+describe("what people wear together", () => {
+  it("learns pairs of colours, kinds and accessories from many people", () => { const p = countPairs(crowd(1500), { smooth: 8 }); expect(p["cbottom~in|olive+red"]).toBeGreaterThan(0.8); expect(p["cBelt~shoes|brown+brown"]).toBe(0.3); expect(p["cBelt~shoes|brown+white"]).toBeLessThan(-0.3); expect(Math.abs(p["cbottom~in|navy+white"] ?? 0)).toBeLessThan(0.35); });
+  it("gives one person with many outfits no more say than anyone else", () => { const one = Array.from({ length: 300 }, () => [tee("red"), jeans("navy")]), others = crowd(60), p = countPairs([...others, one], { smooth: 3 }), q = countPairs([...others, one.slice(0, 1)], { smooth: 3 }); expect(p).toEqual(q); });
+  it("leaves out what fewer than three people wear, so nobody can be recognised", () => { const same = [[tee("red"), jeans("olive")]], base = Array.from({ length: 8 }, () => [[tee("white"), jeans("navy")]]); expect(Object.keys(countPairs([...base, same, same], { smooth: 1, least: 3 })).filter(k => /red|olive/.test(k))).toEqual([]); expect(countPairs([...base, same, same, same], { smooth: 1, least: 3 })["cbottom~in|olive+red"]).toBeGreaterThan(0.2); });
+  it("moves outfits a little and never past the weather and the occasion", () => { const all = [...NAMES.flatMap(c => [tee(c), jeans(c), shoes(c)])], need = dayNeed("2026-06-01", undefined, "sightseeing", undefined), top = offer(all, need, { limit: 20 }).outfits; for (const o of top) expect(Math.abs(o.parts.people)).toBeLessThanOrEqual(8); expect(new Set(top.map(o => o.parts.people)).size).toBeGreaterThan(3); const on = [tee("red"), jeans("olive"), shoes("white")], pairs = countPairs(crowd(1500), { smooth: 8 }); expect(judge(on, on.map(i => i.id), { ...need, taste: { n: 0, w: {}, skipped: [], crowd: pairs } }).score).toBeGreaterThan(judge(on, on.map(i => i.id), need).score); });
+  it("counts for accessories and for clothes that are not owned", () => { const pairs = countPairs(crowd(1500), { smooth: 8 }), on: Item[] = [tee("white"), jeans("navy"), shoes("brown")]; expect(joins(belt("brown"), on, pairs)).toBeGreaterThan(joins(belt("olive"), on, pairs)); const like = liking({ n: 0, w: {}, skipped: [], crowd: pairs }, "2026-06-01"); expect(like(jeans("olive"), [tee("red")])).toBeGreaterThan(like(jeans("navy"), [tee("red")])); expect(oftenWorn([tee("red"), jeans("olive")], pairs)).toMatch(/olive jeans|red T-shirt/); });
+  it("says nothing about pieces it does not know, and uses a real table", () => { expect(together([item({ category: "accessories", subcategory: "Umbrella" }), tee("red")])).toBe(0); expect(together([tee("red")])).toBe(0); expect(PHOTO_COUNT).toBeGreaterThan(500); });
+});

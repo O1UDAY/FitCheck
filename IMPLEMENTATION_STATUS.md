@@ -18,6 +18,8 @@
 | Wishlist: shop links, several lists, outfits it would make, moving to the wardrobe | Implemented and verified | Tested with a local test shop. Real shops can refuse automatic visits |
 | Bookmark button and the phone's Share menu for shop pages | Implemented but not verified | The page they open is tested, the button and a real phone are not |
 | Taste model and season trends, for outfits and new pieces | Implemented and verified | Tested with simulated people, not yet with months of real use. The trend list is written by hand and ends on 15 March 2027 |
+| What real people wear together: colours, kinds and accessories, in outfits, trips and Ideas | Implemented and verified | Counted from 18,021 labelled photos from about 2018 to 2020. It knows few hoodies and no kinds of shoes, only their colours |
+| Sharing your own combinations with everyone here | Implemented and verified | Off by default. Starts with 5 people. Tested with test accounts only |
 | Ideas for pieces you do not own: layers, colours, what would help most | Implemented and verified | No AI. Judges colour, layering and how smart a piece is, not a brand or a real product |
 | Moodboards | Implemented and verified | |
 | Friends: invitation, sharing on and off, outfits for each other | Implemented and verified | Two test accounts |

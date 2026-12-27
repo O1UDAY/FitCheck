@@ -1,5 +1,5 @@
 import { TYPES } from "../../src/lib/items";
-import { expect, items, join, O, test } from "./kit";
+import { expect, items, join, makeTrip, O, test, tripInput } from "./kit";
 type Info = { taste: { n: number; w: Record<string, number>; skipped: string[] }; first: { hit: number; of: number }; refused: { category: string; subcategory: string; colour: string }[] };
 test("learns from choices, keeps accounts apart, brings refused pieces back and can be reset", async ({ page, browser }) => {
   test.setTimeout(90_000); await join(page.request); const info = async () => (await (await page.request.get("/api/taste")).json()) as Info; expect((await info()).taste.n).toBe(0);
@@ -13,4 +13,19 @@ test("learns from choices, keeps accounts apart, brings refused pieces back and 
   // Someone else learns nothing from this, and cannot use these clothes.
   const c = await browser.newContext({ baseURL: "http://localhost:3100" }); await join(c.request); expect(((await (await c.request.get("/api/taste")).json()) as Info).taste.n).toBe(0); expect((await c.request.post("/api/taste", { headers: O, data: { no: [t[0].id] } })).status()).toBe(404); expect((await c.request.post("/api/taste", { headers: O, data: { piece: { category: "tops", subcategory: "Spacesuit", colour: "#ffffff" } } })).status()).toBe(400); await c.close();
   await box.getByRole("button", { name: "Forget what you learned" }).click(); await page.getByRole("dialog").getByRole("button", { name: "Forget it all" }).click(); await expect(page.getByText("Your taste is reset.")).toBeVisible(); expect((await info()).taste).toEqual({ n: 0, w: {}, skipped: [] }); expect(await (await page.request.get("/api/outfits")).json()).toHaveProperty("outfits.length", 8);
+});
+test("learns from outfits put together by hand in a trip, not from automatic ones", async ({ page }) => {
+  test.setTimeout(90_000); await join(page.request); const seen = async () => ((await (await page.request.get("/api/taste")).json()) as Info).taste.n, { id, full } = await makeTrip(page, tripInput()); expect(await seen()).toBe(0);
+  const c = full.trip.plan.chosen[0] as { occasion: string; outfit: { ids: string[] } }, swap = async (ids: string[]) => expect((await page.request.post(`/api/trips/${id}/plan`, { headers: O, data: { swap: { occasion: c.occasion, ids } }, timeout: 40_000 })).ok()).toBe(true);
+  await swap(c.outfit.ids); expect(await seen()).toBe(0); const all = await items(page), shoes = all.filter(i => i.subcategory in TYPES.footwear), [a, b] = shoes.filter(i => !c.outfit.ids.includes(i.id)), rest = c.outfit.ids.filter(i => !shoes.some(x => x.id === i));
+  await swap([...rest, a.id]); expect(await seen()).toBe(1); await swap([...rest, b.id]); expect(await seen()).toBe(1);
+});
+test("counts for everyone only what people agreed to share, and only once enough of them do", async ({ browser }) => {
+  test.setTimeout(90_000); type Shared = Info & { taste: { crowd?: Record<string, number> }; people: { sharing: boolean; joined: number; needed: number } };
+  const all = await Promise.all(Array.from({ length: 6 }, async () => { const c = await browser.newContext({ baseURL: "http://localhost:3100" }), p = await c.newPage(); await join(p.request); const l = await items(p), of = (k: "tops" | "bottoms" | "footwear", n = 0) => l.filter(i => i.subcategory in TYPES[k])[n]; for (const o of [[of("tops"), of("bottoms"), of("footwear")], [of("tops", 1), of("bottoms", 1), of("footwear", 1)], [of("tops", 2), of("bottoms", 2), of("footwear")]]) expect((await p.request.post("/api/outfits", { headers: O, multipart: { data: JSON.stringify({ name: "Look", mode: "board", tags: [], items: o.map((x, z) => ({ id: x.id, z, transform: {} })) }) } })).ok()).toBe(true); return { c, p, l }; }));
+  const info = async (i: number) => (await (await all[i].p.request.get("/api/taste")).json()) as Shared, share = async (i: number, on: boolean) => expect((await all[i].p.request.patch("/api/profile", { headers: O, data: { share_taste: on } })).ok()).toBe(true);
+  expect((await info(0)).people).toEqual({ sharing: false, joined: 0, needed: 5 }); for (const i of [0, 1, 2, 3]) await share(i, true); let s = await info(5); expect(s.people.joined).toBe(4); expect(s.taste.crowd).toBeUndefined();
+  const p = all[4].p; await p.goto("/account"); const box = p.getByRole("region", { name: "Your taste" }); await expect(box.getByText(/4 people have joined/)).toBeVisible(); await box.getByLabel("Help everyone here get better suggestions").click(); await expect(p.getByText("You are sharing what you wear together.")).toBeVisible(); await expect(box.getByText(/5 people have joined/)).toBeVisible(); await expect(box.getByLabel("Help everyone here get better suggestions")).toBeChecked();
+  s = await info(5); expect(s.people).toEqual({ sharing: false, joined: 5, needed: 5 }); expect(Object.keys(s.taste.crowd!).length).toBeGreaterThan(3); const text = JSON.stringify(s); for (const i of all[0].l) { expect(text).not.toContain(i.id); expect(text).not.toContain(i.name); }
+  await share(0, false); s = await info(5); expect(s.people.joined).toBe(4); expect(s.taste.crowd).toBeUndefined(); for (const x of all) await x.c.close();
 });

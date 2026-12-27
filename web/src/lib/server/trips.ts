@@ -10,7 +10,7 @@ import { one, q, tx } from "./db";
 import { HttpError, notFound } from "./http";
 import { listItems, ownItems } from "./items";
 import { listOutfits } from "./outfits";
-import { tasteOf } from "./taste";
+import { pickedByHand, tasteOf } from "./taste";
 import { solve } from "./solver";
 import { browserForecasts, loadWeather, NOT_LOADED } from "./weather";
 
@@ -82,6 +82,7 @@ export async function planTrip(u: string, id: string, a: z.infer<typeof planActi
     if (JSON.stringify(now.input) !== JSON.stringify(input)) return false;
     await t.q("delete from trip_weather where user_id=$1 and trip_id=$2", [u, id]);
     for (const w of weather) await t.q("insert into trip_weather(user_id,trip_id,date,place,source,data) values ($1,$2,$3,$4,$5,$6)", [u, id, w.date, w.place ?? "", w.source, JSON.stringify(w)]);
+    if (a.swap) { const old = saved.find(s => s.occasion === a.swap!.occasion)?.item_ids ?? [], key = (l: string[]) => [...l].sort().join(); if (key(old) !== key(a.swap.ids)) await pickedByHand(t, u, `${id}:${a.swap.occasion}`, a.swap.ids); }
     if (plan.chosen.length) {
       await t.q("delete from trip_outfits where user_id=$1 and trip_id=$2", [u, id]);
       for (const c of plan.chosen) await t.q("insert into trip_outfits(user_id,trip_id,occasion,item_ids,locked) values ($1,$2,$3,$4,$5)", [u, id, c.occasion, c.outfit.ids, c.locked]);

@@ -14,9 +14,10 @@ A free digital wardrobe that dresses you from the clothes you already own. Insid
 - **Wishlist and moodboards:** save pieces from any shop, see how many outfits they make with your clothes, and collect ideas.
 - **Friends:** invite a friend by link, look through each other's clothes and make outfits for each other.
 
-- **Your taste:** a small model learns from what each person wears, plans, saves, wishes for and turns down. It orders outfits, trips and the pieces in Ideas. It can be reset in Account.
+- **Your taste:** a small model learns from what each person wears, plans, saves, puts together by hand in trips, wishes for and turns down. It orders outfits, trips and the pieces in Ideas. It can be reset in Account.
+- **What people wear together:** colours, kinds of clothes and accessories that real people combine count a little too. People here can choose to add their own combinations, as numbers only.
 
-Nothing needs a paid service. Suggestions start from fixed rules about colour, weather, occasion and wear. The taste model (`web/src/lib/style/taste.ts`) is a logistic regression that runs on this server for one account at a time, and it can move an outfit by at most 10 points, so the weather rules stay ahead. The season's trends are a short hand-written list with sources in `web/src/lib/style/trends.ts`. It stops counting after its last day, so write a new one each season.
+Nothing needs a paid service. Suggestions start from fixed rules about colour, weather, occasion and wear. The taste model (`web/src/lib/style/taste.ts`) is a logistic regression that runs on this server for one account at a time, and it can move an outfit by at most 10 points, so the weather rules stay ahead. `web/rules/people.json` holds how often colours, kinds and accessories are worn together compared with chance, counted from the photo labels of [Fashionpedia](https://fashionpedia.github.io/home) (CC BY 4.0). No photo is in this project. It can move an outfit by at most 8 points. People who turn on sharing in Account are counted the same way, from 5 people on and only for pairs that at least 3 of them wear. The season's trends are a short hand-written list with sources in `web/src/lib/style/trends.ts`. It stops counting after its last day, so write a new one each season.
 
 ## Run it
 
