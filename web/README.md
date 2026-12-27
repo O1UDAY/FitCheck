@@ -45,6 +45,14 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |
 | `FILES_IN_DB` | Set to 1 to keep pictures in the database when the disk does not persist | Pictures are stored in `DATA_DIR` |
 
+## App on iPhone and Android
+
+The site installs as an app, without an app store. On iPhone: open it in Safari, press Share, choose "Add to Home Screen". On Android: open it in Chrome and press "Install FitCheck", or use the menu. The steps are also under Account.
+
+- `web/public/sw.js` keeps the last pages, clothes and trips a phone opened, so they can be read without a connection. Changes need a connection. Logging in or out empties that copy.
+- Run `node scripts/make-icons.mjs` in `web` after changing the logo.
+- Putting it in the App Store or Play Store is not part of this project. Both need a paid developer account.
+
 ## Email
 
 Render's free plan blocks the ports that ordinary email uses, so a small script in your own Google account sends the letters. It can only write the two letters in `tools/mail/Code.gs`, with links to this site.

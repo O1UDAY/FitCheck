@@ -4,7 +4,7 @@ import path from "node:path";
 const run = process.env.E2E_RUN ?? (process.env.E2E_RUN = String(Date.now())), launchOptions = { args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] };
 export default defineConfig({
   testDir: "tests/e2e", fullyParallel: true, workers: 3, timeout: 60_000, expect: { timeout: 10_000 }, reporter: [["list"], ["json", { outputFile: ".data-test/e2e.json" }]], outputDir: ".data-test/results",
-  use: { baseURL: "http://localhost:3100", channel: process.env.PW_CHANNEL ?? "msedge", viewport: { width: 1360, height: 860 }, launchOptions, trace: "off", screenshot: "only-on-failure", actionTimeout: 12_000 },
+  use: { baseURL: "http://localhost:3100", channel: process.env.PW_CHANNEL ?? "msedge", viewport: { width: 1360, height: 860 }, launchOptions, serviceWorkers: "block", trace: "off", screenshot: "only-on-failure", actionTimeout: 12_000 },
   // E2E_DB=1 runs the site the way a host such as Render does: a database over the network, pictures inside it.
   globalSetup: "./tests/e2e/warm.ts",
   webServer: [

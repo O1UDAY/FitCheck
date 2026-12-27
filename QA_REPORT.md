@@ -1,5 +1,13 @@
 # Test report
 
+## Phone app and suggested clothes, 27 December 2026
+
+**App.** The site installs on iPhone and Android, opens full screen and shows the last clothes and trips without a connection. Five browser tests cover offline use, that logging out empties the saved copy, that a second person on the same phone never sees the first one's clothes, the iPhone steps and Share menu, and the Android install button. They ran in Edge posing as each phone. A real iPhone, a real Android phone and Safari were not tested.
+
+**Suggested clothes in Ideas.** Light colours looked like pencil drawings. Cause: the colouring turned everything brighter than average into one flat tone and made dark creases stronger. It now keeps gradual shading, and a browser test measures that. The photos were cleaned: rims, labels, dark corners and cut-off sleeves. The rain jacket had no usable photo and is no longer suggested. Every kind was looked at in nine colours.
+
+TypeScript and ESLint found no errors. All 153 unit tests passed, and the full browser run had 83 passed with no failures.
+
 ## New logo, 27 December 2026
 
 A clothes hanger with a check cut out of it. `web/src/lib/mark.ts` holds the drawing, the header and login page show it, and `web/scripts/make-icons.mjs` makes the browser and phone icons from it. Looked at in two themes, on the login page and at 360 px wide. TypeScript and ESLint found no errors, 151 of 151 unit tests and 77 of 77 browser tests passed.

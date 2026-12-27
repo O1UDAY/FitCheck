@@ -1,0 +1,35 @@
+import type { Browser } from "@playwright/test";
+import { expect, items, join, makeTrip, O, PASS, test, tripInput, wide } from "./kit";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+const phone = async (b: Browser, userAgent: string, width = 390, height = 844) => { const c = await b.newContext({ baseURL: "http://localhost:3100", userAgent, viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: "allow" }); return { c, p: await c.newPage() }; };
+const ready = (p: import("@playwright/test").Page) => p.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true })); });
+test("clothes, a trip and a saved page open without a connection, and saving says so", async ({ browser }) => {
+  test.setTimeout(100_000); const { c, p } = await phone(browser, ANDROID); await join(p.request); const { id } = await makeTrip(p, tripInput()); await p.goto("/"); await ready(p);
+  await p.goto(`/trips/${id}`); await expect(p.getByRole("heading", { name: "Test trip" })).toBeVisible(); await p.waitForLoadState("networkidle"); await p.goto("/wardrobe"); await expect(p.getByText("Navy blazer").first()).toBeVisible(); await p.waitForLoadState("networkidle");
+  await c.setOffline(true); await p.reload(); await expect(p.getByText("Navy blazer").first()).toBeVisible(); await expect(p.getByText(/This is your saved copy/)).toBeVisible(); expect(await p.locator("main img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await p.goto(`/trips/${id}`); await expect(p.getByRole("heading", { name: "Test trip" })).toBeVisible();
+  await p.goto("/stats"); await expect(p.getByRole("heading", { name: "No connection" })).toBeVisible();
+  await p.goto("/wardrobe"); await p.getByRole("button", { name: "Favourite Navy blazer" }).tap(); await expect(p.getByText(/No connection. Check the network/)).toBeVisible();
+  await c.setOffline(false); await p.reload(); await expect(p.getByText("Navy blazer").first()).toBeVisible(); await expect(p.getByText(/This is your saved copy/)).toHaveCount(0); await c.close();
+});
+test("logging out leaves nothing personal on the phone", async ({ browser }) => {
+  const { c, p } = await phone(browser, ANDROID); await join(p.request); await p.goto("/"); await ready(p); await p.goto("/wardrobe"); await expect(p.getByText("Navy blazer").first()).toBeVisible(); await p.waitForLoadState("networkidle");
+  const held = () => p.evaluate(async () => (await caches.has("mine-1")) ? (await (await caches.open("mine-1")).keys()).length : 0); expect(await held()).toBeGreaterThanOrEqual(2);
+  await p.goto("/account"); await p.getByRole("button", { name: "Log out" }).tap(); await expect(p).toHaveURL(/login/); expect(await held()).toBe(0); await c.setOffline(true); await p.goto("/wardrobe"); await expect(p.getByRole("heading", { name: "No connection" })).toBeVisible(); await expect(p.getByText("Navy blazer")).toHaveCount(0); await c.close();
+});
+test("a second person on the same phone never sees the first one's clothes", async ({ browser }) => {
+  const { c, p } = await phone(browser, ANDROID); await join(p.request); await p.goto("/"); await ready(p); await p.goto("/wardrobe"); await expect(p.getByText("Navy blazer").first()).toBeVisible();
+  const other = await browser.newContext({ baseURL: "http://localhost:3100" }), email = await join(other.request, false); await other.close(); await c.clearCookies(); await p.goto("/login"); await p.getByLabel("Email").fill(email); await p.getByLabel("Password").fill(PASS); await p.getByRole("button", { name: "Log in" }).tap(); await expect(p).toHaveURL("/"); await p.goto("/wardrobe"); await expect(p.getByRole("heading", { name: "Personal wardrobe" })).toBeVisible(); await p.waitForLoadState("networkidle");
+  await c.setOffline(true); await p.reload(); await expect(p.getByRole("heading", { name: "Personal wardrobe" })).toBeVisible(); await expect(p.getByText("Navy blazer")).toHaveCount(0); await c.close();
+});
+test("an iPhone gets Share menu steps, saves through it, and can hide the offer", async ({ browser }) => {
+  const { c, p } = await phone(browser, IPHONE, 375, 667); await p.addInitScript(() => { const w = window as unknown as { sent: string[] }; w.sent = []; navigator.canShare = () => true; navigator.share = async d => { w.sent.push(...(d?.files ?? []).map(f => `${f.name} ${f.size > 1000}`)); }; });
+  await join(p.request); await p.goto("/wardrobe"); const box = p.getByRole("region", { name: "Install the app" }); await expect(box.getByText(/Add to Home Screen/)).toBeVisible(); expect(await wide(p)).toBeLessThanOrEqual(0); await box.getByRole("button", { name: "Not now" }).tap(); await expect(box).toHaveCount(0); await p.reload(); await expect(p.getByText("Navy blazer").first()).toBeVisible(); await expect(box).toHaveCount(0);
+  await p.goto("/account"); await expect(p.getByText(/Add to Home Screen/)).toBeVisible(); await p.getByRole("link", { name: "Download my wardrobe" }).tap(); await expect.poll(() => p.evaluate(() => (window as unknown as { sent: string[] }).sent), { timeout: 30_000 }).toEqual(["fitcheck-wardrobe.zip true"]);
+  expect(await p.locator("meta[name=theme-color]").getAttribute("content")).toBe("#eae9e4"); expect((await p.request.patch("/api/profile", { headers: O, data: { theme: "closet" } })).ok()).toBe(true); await p.reload(); await expect(p.locator("meta[name=theme-color]")).toHaveAttribute("content", "#24170f"); await c.close();
+});
+test("Android offers one press to install, and everything an app needs is served", async ({ browser }) => {
+  const { c, p } = await phone(browser, ANDROID, 360, 640); await join(p.request); await p.goto("/"); await ready(p); await p.evaluate(() => { const e = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => { (window as unknown as { asked: boolean }).asked = true; }, userChoice: Promise.resolve({ outcome: "accepted" }) }); dispatchEvent(e); }); await p.getByRole("button", { name: "Install FitCheck" }).tap(); expect(await p.evaluate(() => (window as unknown as { asked: boolean }).asked)).toBe(true);
+  const m = await (await p.request.get("/manifest.webmanifest")).json(); expect(m).toMatchObject({ name: "FitCheck", display: "standalone", start_url: "/" }); for (const i of [...m.icons, ...m.screenshots]) { const r = await p.request.get(i.src); expect(r.ok(), i.src).toBe(true); expect(r.headers()["content-type"]).toBe(i.type); }
+  expect((await p.request.get("/sw.js")).headers()["cache-control"]).toBe("no-cache"); expect((await p.request.get("/icons/apple.png")).ok()).toBe(true); expect((await items(p)).length).toBeGreaterThan(0); await c.close();
+});

@@ -17,8 +17,8 @@ export function lay<T extends Pick<Item, "category" | "subcategory">>(items: T[]
   return [...put(low, [plan.low]), ...put(shoes, [plan.shoes]), ...put(upper, plan.upper), ...put(small, plan.small)];
 }
 /** A photo of an ordinary garment for each kind that can be suggested. Everything below `sole` keeps its own colour. Sources and licences: public/shop/CREDITS.md. */
-export const STOCK: Record<string, { file: string; sole?: number; /** How even the colour is, when the photo has harsh folds. */ even?: number }> = {
-  "T-shirt": { file: "tee" }, Shirt: { file: "shirt", even: 0.93 }, "Polo shirt": { file: "polo" }, Sweater: { file: "sweater" }, Sweatshirt: { file: "sweatshirt" }, Hoodie: { file: "hoodie" }, Cardigan: { file: "cardigan" }, Overshirt: { file: "overshirt", even: 0.93 }, Blazer: { file: "blazer" }, Jacket: { file: "jacket" }, Bomber: { file: "bomber" }, "Leather jacket": { file: "leather" }, "Rain jacket": { file: "rain" }, Puffer: { file: "puffer" }, Coat: { file: "coat" },
+export const STOCK: Record<string, { file: string; sole?: number; /** Less than 1 softens the folds of a creased photo. */ folds?: number }> = {
+  "T-shirt": { file: "tee" }, Shirt: { file: "shirt" }, "Polo shirt": { file: "polo" }, Sweater: { file: "sweater" }, Sweatshirt: { file: "sweatshirt" }, Hoodie: { file: "hoodie" }, Cardigan: { file: "cardigan" }, Overshirt: { file: "overshirt" }, Blazer: { file: "blazer" }, Jacket: { file: "bomber" }, Bomber: { file: "bomber" }, "Leather jacket": { file: "leather" }, "Rain jacket": { file: "bomber" }, Puffer: { file: "puffer" }, Coat: { file: "coat" },
   Jeans: { file: "jeans" }, "Baggy jeans": { file: "baggy" }, Trousers: { file: "trousers" }, "Formal pants": { file: "formal" }, "Cargo pants": { file: "cargo" }, Chinos: { file: "chinos" }, Joggers: { file: "joggers" }, Shorts: { file: "shorts" },
   Sneakers: { file: "sneakers", sole: 0.72 }, "Running shoes": { file: "running", sole: 0.8 }, Loafers: { file: "loafers" }, Boots: { file: "boots" }, "Hiking boots": { file: "hiking" }, "Formal shoes": { file: "derby" }, Sandals: { file: "sandals" },
 };

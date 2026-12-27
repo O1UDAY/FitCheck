@@ -1,12 +1,14 @@
 "use client";
 import useSWR from "swr";
+import { backOf } from "./look";
+import { phoneOf, sawAnswer } from "./install";
 export class ApiError extends Error { constructor(message: string, public status: number, public data: Record<string, unknown> = {}) { super(message); } }
 export async function api<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
   const form = body instanceof FormData;
   let r: Response;
   try { r = await fetch("/api/" + path, { method, headers: body && !form ? { "Content-Type": "application/json" } : undefined, body: form ? body : body ? JSON.stringify(body) : undefined }); }
   catch { throw new ApiError("No connection. Check the network and try again. Nothing was lost.", 0); }
-  const j = await r.json().catch(() => ({}));
+  sawAnswer(r); const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !path.startsWith("auth/")) location.href = "/login";
   if (!r.ok) throw new ApiError(j.error || "That did not work. Try again.", r.status, j);
   return j as T;
@@ -29,7 +31,12 @@ export const today = () => { const d = new Date(); return new Date(d.getTime() -
 export const useApi = <T,>(path: string | null) => useSWR<T, ApiError>(path, (p: string) => api<T>(p), { revalidateOnFocus: false });
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture could not be loaded.")); i.src = src; });
 export const toBlob = (c: HTMLCanvasElement, type = "image/webp", q = 0.92) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("The picture could not be saved."))), type, q));
-export function download(b: Blob, name: string) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+/** iPhones save files through the Share menu. A plain download is lost inside an installed app there. */
+export const viaShare = () => phoneOf(navigator.userAgent, navigator.maxTouchPoints) === "iphone" && !!navigator.canShare;
+export async function download(b: Blob, name: string) {
+  if (viaShare()) { const files = [new File([b], name, { type: b.type })]; if (navigator.canShare({ files })) try { return await navigator.share({ files }); } catch (e) { if ((e as Error).name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
 export const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 /** Starts a drag that works the same with a mouse, a finger or a pen. A short press without movement counts as a tap. */
 export function startDrag(e: React.PointerEvent, o: { ghost?: string; axis?: "x" | "y"; move?: (x: number, y: number) => void; drop: (x: number, y: number) => void; tap?: () => void }) {
@@ -55,4 +62,4 @@ export function startDrag(e: React.PointerEvent, o: { ghost?: string; axis?: "x"
 }
 export const within = (el: Element | null, x: number, y: number) => { const r = el?.getBoundingClientRect(); return !!r && x > r.left && x < r.right && y > r.top && y < r.bottom; };
 export const nice = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) => new Date(d + (d.length === 10 ? "T12:00" : "")).toLocaleDateString("en-GB", o);
-export const setTheme = (t: string) => { document.documentElement.dataset.theme = t; };
+export const setTheme = (t: string) => { document.documentElement.dataset.theme = t; document.querySelector("meta[name=theme-color]")?.setAttribute("content", backOf(t)); };

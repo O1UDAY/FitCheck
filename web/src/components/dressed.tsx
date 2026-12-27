@@ -11,7 +11,7 @@ let line: Promise<unknown> = Promise.resolve();
 const queue = (job: () => Promise<void>) => { line = line.then(() => new Promise(r => setTimeout(r, 8))).then(job).catch(() => {}); };
 async function dyed(type: string, hex: string) {
   const k = type + hex, old = made.get(k); if (old) return old; const s = STOCK[type], im = await loadImage(`/shop/${s.file}.webp`), c = canvas(im.naturalWidth, im.naturalHeight); c.getContext("2d", { willReadFrequently: true })!.drawImage(im, 0, 0);
-  const o = dye(c, hex, s.sole, s.even); made.set(k, o); if (made.size > 90) made.delete(made.keys().next().value!); return o;
+  const o = dye(c, hex, s.sole, s.folds); made.set(k, o); if (made.size > 90) made.delete(made.keys().next().value!); return o;
 }
 /** A suggested piece in the suggested colour. It is made when it comes near the screen. */
 function Dyed({ item, style, className }: { item: Item; style?: React.CSSProperties; className?: string }) {
