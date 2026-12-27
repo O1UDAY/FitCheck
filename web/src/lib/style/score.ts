@@ -1,10 +1,13 @@
 import { isPullover, slotOf, topOf, traits, type Item, type Slot } from "../items";
 import { family, paletteScore } from "./colour";
+import { lean, likedIn, type Taste } from "./taste";
+import { trendsIn } from "./trends";
 import { applies, RULES, withOverrides, type Facts, type Match, type Overrides, type Rule } from "./rules";
 
 export type Need = { feels: number | null; facts: Facts; activity: string; dress?: number | null; styles?: string[]; colours?: string[]; sensitivity?: number; overrides?: Overrides; accepted?: string[]; exclude?: string[];
   /** What to call the activity, when it is more specific than the tag on the clothes. */ label?: string; /** Allowed formality, instead of the one for the tag. */ band?: [number, number];
   /** Degrees added because of effort or time spent indoors. */ adjust?: number; indoor?: boolean; /** Combinations saved as favourites, from coreKey(). */ loved?: string[];
+  /** What this person usually picks, and the day, which decides the season's trends. */ taste?: Taste; date?: string;
 };
 export type Candidate = { ids: string[]; key: string; score: number; parts: Record<string, number>; reasons: string[]; warnings: string[]; warmth: number; /** Rules this outfit does not meet. */ unmet?: string[]; style?: string };
 export type Gap = { rule: string; label: string; why: string; missing: string };
@@ -55,6 +58,8 @@ export function wants(items: Item[], need: Need) {
 export const isEssential = (item: Item, need: Need) => { const t = { item, ...traits(item) }; return CORE.includes(t.slot) || frame(need).rules.some(r => r.priority === "essential" && r.require.any?.some(m => fits(t, m))); };
 const between = (v: number, lo: number, hi: number) => Math.max(0, lo - v, v - hi);
 
+/** The most that taste and trends can move an outfit. Weather and occasion weigh more, so neither can put someone in the wrong clothes. */
+const TASTE = 10, TREND = 2;
 /** Scores one outfit. Suggested, kept and hand-picked outfits all go through here, so their numbers and reasons can be compared. */
 function rate(set: T[], f: Frame, need: Need): Candidate {
   const W = RULES.weights, B = f.B, name = need.label?.toLowerCase() ?? need.activity, all = set.filter(t => CORE.includes(t.slot)), core = all.length ? all : set, n = Math.max(1, core.length), warmth = warmthOf(set);
@@ -70,13 +75,15 @@ function rate(set: T[], f: Frame, need: Need): Candidate {
   const pref = loved ? 1 : (f.styles.size ? core.filter(t => t.item.style_tags.some(s => f.styles.has(s))).length / n : 0.6) * 0.6 + (f.liked.size ? Math.min(1, core.filter(t => f.liked.has(family(t.item.colour))).length / 2) : 0.6) * 0.3 + (core.some(t => t.item.favourite) ? 0.1 : 0);
   const bold = core.filter(t => !["plain", "textured"].includes(t.item.pattern)), pattern = bold.length <= 1 ? 1 : new Set(bold.map(t => t.item.pattern)).size < bold.length ? 0.35 : 0.6;
   const volume = core.filter(t => ["oversized", "baggy"].includes(t.item.fit)).length;
-  const parts = { colour: c.score * W.colour, weather: Math.max(0, weather) * W.weather, style: style * W.style * (matchAct < 0.5 ? 0.5 : 1), formality: formality * W.formality, preference: Math.min(1, pref) * W.preference, pattern: (pattern - (volume > 2 ? 0.2 : 0)) * W.pattern };
+  const parts = { colour: c.score * W.colour, weather: Math.max(0, weather) * W.weather, style: style * W.style * (matchAct < 0.5 ? 0.5 : 1), formality: formality * W.formality, preference: Math.min(1, pref) * W.preference, pattern: (pattern - (volume > 2 ? 0.2 : 0)) * W.pattern, ...(need.taste?.n ? { taste: lean(need.taste, core.map(t => t.item)) * TASTE } : {}) } as Record<string, number>, trends = trendsIn(need.date, core.map(t => t.item)); if (trends.length) parts.trend = Math.min(TREND, trends.length * 1.2);
   reasons.push(`Colours: ${c.why}.`);
   if (B) reasons.push(`Warmth ${warmth} ${warmth < B.min ? "is low for" : warmth > B.max ? "is high for" : "suits"} a feels-like temperature near ${Math.round(need.feels!)}°C, which calls for ${B.min} to ${B.max}.`);
   for (const r of f.rules) if (meets(r, set)) { const t = set.find(x => r.require.any?.some(m => fits(x, m))); reasons.push(t ? `${r.why} Covered by the ${label(t.item.name)}.` : r.why); }
   if (shared && shared[1] >= Math.ceil(n * 0.6)) reasons.push(`${shared[1]} of ${n} pieces share the ${shared[0].toLowerCase()} style.`);
   if (matchAct === 1) reasons.push(`Every piece suits ${name}.`);
   if (loved) reasons.push("You marked this combination as a favourite.");
+  if ((parts.taste ?? 0) > 2) { const l = likedIn(need.taste, core.map(t => t.item)); if (l.length) reasons.push(`You often choose ${l.join(" and ")}.`); }
+  if (trends[0]) reasons.push(`In fashion this season: ${trends[0].name}.`);
   const smart = core.reduce((s, t) => s + t.formal, 0) / n, ids = set.map(t => t.item.id);
   return { ids, key: [...ids].sort().join("|"), score: Math.round(Object.values(parts).reduce((a, b) => a + b, 0) * 10) / 10, parts, reasons, warnings, warmth, unmet, style: shared && shared[1] / n >= 0.6 ? shared[0] : smart < 2 ? "Casual" : smart < 3.3 ? "Smart casual" : "Smart" };
 }
@@ -86,7 +93,7 @@ export function generate(items: Item[], need: Need, { limit = 40, wide = false, 
   const f = frame(need), { rules, hard, feels, B, styles, liked, fLo, fHi, coldNeed } = f, ex = new Set(need.exclude ?? []), banned = new Set(hard.flatMap(r => r.require.none ?? [])), pins = new Set(pin);
   const clean: T[] = items.filter(i => i.category !== "basics" && (pins.has(i.id) || (i.laundry === "clean" && !ex.has(i.id)))).map(item => ({ item, ...traits(item) })), all = clean.filter(t => pins.has(t.item.id) || !banned.has(t.item.subcategory)), fixed = all.filter(t => pins.has(t.item.id)), extra = fixed.filter(t => !CORE.includes(t.slot));
   const off = (t: T) => between(t.formal, fLo, fHi);
-  const solo = (t: T) => (t.item.activities.includes(need.activity) ? 3 : 0) + (t.item.style_tags.some(s => styles.has(s)) ? 2 : 0) + (liked.has(family(t.item.colour)) ? 1 : 0) + (t.item.favourite ? 1 : 0) - off(t) * 3 + (rules.some(r => r.require.any?.some(m => fits(t, m))) ? 4 : 0) - (feels != null && feels > 20 ? t.warmth : 0) - (feels != null && feels < 8 && t.slot !== "bottom" ? -t.warmth * 0.6 : 0);
+  const solo = (t: T) => (t.item.activities.includes(need.activity) ? 3 : 0) + (t.item.style_tags.some(s => styles.has(s)) ? 2 : 0) + (liked.has(family(t.item.colour)) ? 1 : 0) + (t.item.favourite ? 1 : 0) + lean(need.taste, [t.item]) * 2 - off(t) * 3 + (rules.some(r => r.require.any?.some(m => fits(t, m))) ? 4 : 0) - (feels != null && feels > 20 ? t.warmth : 0) - (feels != null && feels < 8 && t.slot !== "bottom" ? -t.warmth * 0.6 : 0);
   const N = wide ? 24 : 9;
   const pool = (s: Slot[]) => (fixed.some(t => s.includes(t.slot)) ? fixed : all).filter(t => s.includes(t.slot)).map(t => [solo(t), t] as const).sort((a, b) => b[0] - a[0] || a[1].item.id.localeCompare(b[1].item.id)).slice(0, N).map(x => x[1]);
   const under = pool(["base", "shirt"]), mids = pool(["mid"]), outers = pool(["outer"]), bottoms = pool(["bottom"]), shoes = pool(["shoes"]);

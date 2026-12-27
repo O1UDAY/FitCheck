@@ -12,11 +12,12 @@
 | Trips pick outfits by themselves after an itinerary is read or a trip is described | Implemented and verified | New clothes join a trip on its next opening. Once something is packed, the page asks first |
 | Worn tops are cut off the person and laid out straight | Implemented and verified | Tried on two product photos. The hidden parts of a sleeve cannot be shown, and the inside of the neck is a darker shade of the garment, not a photo |
 | Itinerary upload: dates, towns, activities, season | Implemented and verified | Fixed rules. Tested with a PDF, a chat message, an agency plan and a train ticket. Scans and screenshots cannot be read |
-| Planner: suggestions for today and tomorrow, week and month, occasions, worn, photo of the day | Implemented and verified | Fixed rules, no AI. Live forecast for one town |
+| Planner: suggestions for today and tomorrow, week and month, occasions, worn, photo of the day | Implemented and verified | Rules plus the taste model. Live forecast for one town |
 | Dress me: shuffle, keep pieces, occasions, mixing in wishlist pieces | Implemented and verified | No AI |
 | Stats by period: share worn, most worn, cost per wear, resting pieces, colours, gaps | Implemented and verified | Single days count from 26 December 2026 |
 | Wishlist: shop links, several lists, outfits it would make, moving to the wardrobe | Implemented and verified | Tested with a local test shop. Real shops can refuse automatic visits |
 | Bookmark button and the phone's Share menu for shop pages | Implemented but not verified | The page they open is tested, the button and a real phone are not |
+| Taste model and season trends, for outfits and new pieces | Implemented and verified | Tested with simulated people, not yet with months of real use. The trend list is written by hand and ends on 15 March 2027 |
 | Ideas for pieces you do not own: layers, colours, what would help most | Implemented and verified | No AI. Judges colour, layering and how smart a piece is, not a brand or a real product |
 | Moodboards | Implemented and verified | |
 | Friends: invitation, sharing on and off, outfits for each other | Implemented and verified | Two test accounts |

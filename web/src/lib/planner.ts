@@ -1,6 +1,7 @@
 import type { Item } from "./items";
 import type { PlanRow } from "./server/plans";
 import { generate, type Candidate, type Gap, type Need } from "./style/score";
+import type { Taste } from "./style/taste";
 import { needFor } from "./trips/plan";
 import type { DayWeather, TripInput } from "./trips/types";
 import { shift } from "./trips/weather";
@@ -12,9 +13,9 @@ export function span(d: string, view: "Week" | "Month") { if (view === "Week") r
 /** Another month without skipping one: the 31st leads to the first of the next month. */
 export const flip = (d: string, view: "Week" | "Month", by: number) => (view === "Week" ? shift(d, by * 7) : new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + by, 1)).toISOString().slice(0, 10));
 /** What a day asks for. Without a forecast, only the occasion counts. */
-export function dayNeed(date: string, w: DayWeather | undefined, activity: string, me: Profile | undefined, loved: string[] = []): Need {
+export function dayNeed(date: string, w: DayWeather | undefined, activity: string, me: Profile | undefined, loved: string[] = [], taste?: Taste): Need {
   const trip = { name: "", stops: [], occasions: [], bag: { kind: "suitcase", litres: 1, maxKg: 1 }, laundryEvery: null, styles: me?.styles ?? [], colours: me?.colours ?? [], sensitivity: me?.temp_sensitivity ?? 0, mode: "balanced", mustCarry: [], exclude: [], extras: [], accepted: [], manual: {} } as TripInput;
-  return needFor({ trip, items: [], weather: w ? [{ ...w, place: undefined }] : [], overrides: me?.rules, loved }, { id: date, date, daypart: "day", activity, dress: null });
+  return needFor({ trip, items: [], weather: w ? [{ ...w, place: undefined }] : [], overrides: me?.rules, loved, taste }, { id: date, date, daypart: "day", activity, dress: null });
 }
 /** Outfits for a need. When a rule cannot be met with these clothes, such as rain without a raincoat, outfits still come and the gap is named beside them. */
 export function offer(items: Item[], need: Need, o: { limit: number; pin?: string[] }): { outfits: Candidate[]; gaps: Gap[] } {

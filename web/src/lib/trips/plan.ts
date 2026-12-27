@@ -1,3 +1,4 @@
+import type { Taste } from "../style/taste";
 import { slotOf, topOf, traits, TYPES, type Item, type Slot } from "../items";
 import { paletteScore } from "../style/colour";
 import { RULES, type Overrides } from "../style/rules";
@@ -9,7 +10,7 @@ import { conditions, shift, tripDates } from "./weather";
 
 export type Lock = { occasion: string; ids: string[] };
 export type Ask = {
-  trip: TripInput; items: Item[]; weather: DayWeather[]; overrides?: Overrides; loved?: string[]; locks?: Lock[]; avoid?: Record<string, string[]>;
+  trip: TripInput; items: Item[]; weather: DayWeather[]; overrides?: Overrides; loved?: string[]; taste?: Taste; locks?: Lock[]; avoid?: Record<string, string[]>;
   /** The plan before this one. Activities that ask for the same as before keep their outfit. */ previous?: Pick<Plan, "sig" | "chosen"> | null;
 };
 const kg = (g: number) => `${(g / 1000).toFixed(1)} kg`, lt = (l: number) => `${Math.round(l * 10) / 10} litres`;
@@ -30,7 +31,7 @@ export function needFor(a: Ask, o: Occasion, test?: { warmer: number; rain: numb
   const adjust = p.effort * ITINERARY.effortDegrees * (p.effort >= 2 ? 1 : 0) + (indoor && cold ? (ITINERARY.indoorTemperature - c.feels!) * ITINERARY.indoorWarmUp : 0);
   return {
     feels: c.feels, facts: { ...c.facts, ...(indoor ? { uv: null, wind: null } : {}), walk_km: p.walk, effort: p.effort, terrain: p.terrain ?? null, cover: p.cover ? "yes" : null, transport: o.activity === "travel" ? o.transport ?? null : null },
-    activity: p.tag, label: activityOf(o.activity).label, band: p.band, dress: o.dress, adjust, indoor, styles: a.trip.styles, colours: a.trip.colours, sensitivity: a.trip.sensitivity, overrides: a.overrides, accepted: a.trip.accepted, exclude: a.trip.exclude, loved: a.loved,
+    activity: p.tag, label: activityOf(o.activity).label, band: p.band, dress: o.dress, adjust, indoor, styles: a.trip.styles, colours: a.trip.colours, sensitivity: a.trip.sensitivity, overrides: a.overrides, accepted: a.trip.accepted, exclude: a.trip.exclude, loved: a.loved, taste: a.taste, date: o.date,
   };
 }
 /** Identifies what one activity needs. A new time, place, activity or kind of weather changes it. */

@@ -10,6 +10,7 @@ import { one, q, tx } from "./db";
 import { HttpError, notFound } from "./http";
 import { listItems, ownItems } from "./items";
 import { listOutfits } from "./outfits";
+import { tasteOf } from "./taste";
 import { solve } from "./solver";
 import { browserForecasts, loadWeather, NOT_LOADED } from "./weather";
 
@@ -72,7 +73,7 @@ export async function planTrip(u: string, id: string, a: z.infer<typeof planActi
   }
   for (const [occasion, ids] of locked) locks.push({ occasion, ids });
   const prefs = await one<{ rules: Overrides }>("select rules from profiles where user_id=$1", [u]);
-  const plan = await makePlan({ trip: input, items, weather, overrides: prefs?.rules, locks, avoid, loved: lovedKeys(await listOutfits(u), items), previous: a.fresh ? null : previous }, solve);
+  const plan = await makePlan({ trip: input, items, weather, overrides: prefs?.rules, locks, avoid, loved: lovedKeys(await listOutfits(u), items), taste: (await tasteOf(u, items)).taste, previous: a.fresh ? null : previous }, solve);
   for (const c of plan.chosen) c.locked = locked.has(c.occasion);
   const fresh = await tx(async t => {
     // Planning takes seconds. If the trip was edited meanwhile, this plan belongs to the old version and must not be stored.

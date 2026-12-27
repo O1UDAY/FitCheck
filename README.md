@@ -14,7 +14,9 @@ A free digital wardrobe that dresses you from the clothes you already own. Insid
 - **Wishlist and moodboards:** save pieces from any shop, see how many outfits they make with your clothes, and collect ideas.
 - **Friends:** invite a friend by link, look through each other's clothes and make outfits for each other.
 
-Nothing needs a paid service. Suggestions come from fixed rules about colour, weather, occasion and wear, not from AI.
+- **Your taste:** a small model learns from what each person wears, plans, saves, wishes for and turns down. It orders outfits, trips and the pieces in Ideas. It can be reset in Account.
+
+Nothing needs a paid service. Suggestions start from fixed rules about colour, weather, occasion and wear. The taste model (`web/src/lib/style/taste.ts`) is a logistic regression that runs on this server for one account at a time, and it can move an outfit by at most 10 points, so the weather rules stay ahead. The season's trends are a short hand-written list with sources in `web/src/lib/style/trends.ts`. It stops counting after its last day, so write a new one each season.
 
 ## Run it
 
