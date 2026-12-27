@@ -1,5 +1,28 @@
 # Test report
 
+## Layers that can be told apart, 27 December 2026
+
+**What changed:** in Ideas, each layer of an outfit is now clearly separate. A T-shirt under a jumper shows its neck and hem. A shirt under a jumper shows its collar, cuffs and hem. A jacket or coat hangs further open and casts a shadow on the top below, so two dark layers stay two layers. The larger view lists the layers in order from the inside out, each with its own picture and marked as yours or suggested.
+
+**Checks run**
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 147 of 147 passed in one run |
+| Browser tests in Edge, production build | 77 of 77 passed in one run |
+| Ideas at 1440 and 390 px | Looked at by eye, no console errors. All outfits drawn at 1440 px: 79 with the owner's five pieces, 81 with the test clothes |
+
+**Found and fixed while testing**
+
+| Fault | Fix |
+| --- | --- |
+| Shirts and T-shirts under a jumper looked almost the same | Collar, cuffs, neck and hem are drawn |
+| Finding pieces worth adding was slow with a large wardrobe | Colour comparisons are remembered. The speed test passes in the full run again |
+| The itinerary test failed after midnight in India | The test now uses the same kind of date on both sides |
+
+**Limits:** collar and cuffs come from one example photo of an overshirt. Shirt cuffs can look a little square.
+
 ## Every suggestion in Ideas as a full outfit, 27 December 2026
 
 **What changed:** Ideas now shows each suggested piece worn together with your own clothes, on the man from the studio photo. Pressing a picture opens it larger, with the reason and the pieces it is worn with. The suggested pieces are photos of real clothes, dyed to the suggested colour.

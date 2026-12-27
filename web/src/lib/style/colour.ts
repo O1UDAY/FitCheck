@@ -2,15 +2,21 @@ import table from "../../../rules/colour.json";
 export type Family = "black" | "white" | "grey" | "navy" | "blue" | "green" | "olive" | "yellow" | "orange" | "red" | "pink" | "purple" | "brown" | "beige";
 
 const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** Remembers answers, because the same few colours are compared thousands of times. Starts over when it grows large. */
+function kept<T>(work: (key: string) => T): (key: string) => T { const m = new Map<string, T>(); return key => { let v = m.get(key); if (v === undefined) { if (m.size > 20_000) m.clear(); v = work(key); m.set(key, v); } return v; }; }
+export const lch = kept(lchOf);
+export const family = kept(familyOf);
+const scored = kept((k: string) => { const [a, b] = k.split("|"); return pairOf(a, b); });
+export const pairScore = (a: string, b: string) => scored(a + "|" + b);
 /** Lightness 0-100, chroma and hue in the CIELAB space, where equal distances look about equally different. */
-export function lch(hex: string) {
+function lchOf(hex: string) {
   const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => lin(v / 255));
   const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
   const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
   const L = 116 * y - 16, a = 500 * (x - y), B = 200 * (y - z);
   return { L, a, b: B, C: Math.hypot(a, B), h: (Math.atan2(B, a) * 180 / Math.PI + 360) % 360 };
 }
-export function family(hex: string): Family {
+function familyOf(hex: string): Family {
   const { L, C, h } = lch(hex);
   if (L < 17 && C < (h > 120 && h < 200 ? 7 : 14)) return "black"; // Dark green keeps its name, because it stays green in daylight.
   if (C < 7) return L > 86 ? "white" : L < 20 ? "black" : "grey";
@@ -29,7 +35,7 @@ export function family(hex: string): Family {
 }
 export const NEUTRAL = new Set<Family>(["black", "white", "grey", "navy", "beige", "brown"]);
 const pairs = table.pairs as Record<string, number>;
-export function pairScore(a: string, b: string): { score: number; why: string } {
+function pairOf(a: string, b: string): { score: number; why: string } {
   const fa = family(a), fb = family(b), A = lch(a), B = lch(b), dL = Math.abs(A.L - B.L);
   if (fa === fb) return dL > 14 ? { score: 0.86, why: `two shades of ${fa}` } : { score: NEUTRAL.has(fa) ? 0.78 : 0.6, why: `${fa} on ${fa}` };
   const t = pairs[`${fa}+${fb}`] ?? pairs[`${fb}+${fa}`];

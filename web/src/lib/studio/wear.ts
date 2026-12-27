@@ -44,9 +44,12 @@ export const clothOf = (item: Item, pic: HTMLCanvasElement, s: Pick<Saved, "from
 /** Nobody at all: the clothes keep their places and only they are seen. */
 export const nobody = (p: Person): Person => ({ w: p.w, h: p.h, points: p.points, photo: canvas(p.w, p.h), arms: null, head: null, body: null });
 /** A garment that can be drawn: its picture, its points and where it goes. */
-export type Piece = { item: Item; key: string; pic: () => Promise<HTMLCanvasElement>; from: Points | ((pic: HTMLCanvasElement) => Points); single: boolean; open?: boolean; under?: number; place?: Place };
+export type Piece = { item: Item; key: string; pic: () => Promise<HTMLCanvasElement>; from: Points | ((pic: HTMLCanvasElement) => Points); single: boolean; open?: boolean; under?: number; /** Its hem is let down until it shows. */ long?: boolean; /** Drawn over everything, such as a collar folded out. */ over?: boolean; place?: Place };
 export async function draw(key: string, p: Person, list: Piece[], alone = false) {
-  const on = await Promise.all(list.map(async l => { const pic = await l.pic(), from = typeof l.from === "function" ? l.from(pic) : l.from, cloth = { ...clothOf(l.item, pic, { from, single: l.single }, l.place ?? startPlace(l.item, from, pic, p)), open: l.open, under: l.under }; return { cloth, layers: await layers([key, p.w, l.key, l.item.category, l.item.subcategory, l.item.fit, l.open ? "open" : "", JSON.stringify([from, l.single, cloth.place])].join("|"), async () => layer(p, cloth)) }; }));
+  const set = await Promise.all(list.map(async l => { const pic = await l.pic(), from = typeof l.from === "function" ? l.from(pic) : l.from; return { l, cloth: { ...clothOf(l.item, pic, { from, single: l.single }, l.place ?? startPlace(l.item, from, pic, p)), open: l.open, under: l.under } }; }));
+  // The hem of a top that is tucked under another one comes out below it.
+  set.forEach((a, n) => { const over = a.l.under != null && set.slice(n + 1).find(b => kindOf(b.l.item) === "top" && b.cloth.place.arms); if (!over) return; const to = { ...a.cloth.place.to }, t = over.cloth.place.to; for (const h of ["hemL", "hemF", "hemR"]) { const y = t[h][1] + a.l.under!; if (a.l.long || to[h][1] > y) to[h] = [t[h][0], y]; } a.cloth.place = { ...a.cloth.place, to }; });
+  const on = await Promise.all(set.map(async ({ l, cloth }) => { if (l.over) cloth.place = { ...cloth.place, arms: false }; return { cloth, layers: await layers([key, p.w, l.key, l.item.category, l.item.subcategory, l.item.fit, l.open ? "open" : "", JSON.stringify([cloth.from, l.single, cloth.place])].join("|"), async () => layer(p, cloth)) }; }));
   return compose(p, on, alone);
 }
 /** Draws the outfit. Pieces without points are left out. */

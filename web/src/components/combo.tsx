@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/items";
-import { combo, type Extra } from "@/lib/studio/combo";
+import { combo, pieceOf, type Extra } from "@/lib/studio/combo";
 import { loadMan } from "@/lib/studio/wear";
 /** The part of the studio photo with the man in it. */
 const FRAME = [0.222, 0.02, 0.59, 0.962];
@@ -18,4 +18,10 @@ export function Combo({ own, extra, name, className = "", big = false }: { own: 
     /* the key stands for everything that changes the picture */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, big]);
   return <div ref={box} role="img" aria-label={name} data-testid="combo" data-state={state} className={`combo ${className}`}><canvas ref={ref} />{state === "bad" && <span className="combo-bad">This picture could not be loaded.</span>}</div>;
+}
+/** One piece of the outfit by itself. */
+export function Cut({ own, extra, item }: { own: Item[]; extra: Extra | null; item: Item }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { let on = true; pieceOf(own, extra, item)?.pic().then(p => { const c = ref.current; if (!on || !c) return; const k = Math.min(112 / p.width, 128 / p.height), w = p.width * k, h = p.height * k; c.width = 112; c.height = 128; const g = c.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(p, (112 - w) / 2, (128 - h) / 2, w, h); }).catch(() => {}); return () => { on = false; }; /* drawn once for each view */ }, [own, extra, item]);
+  return <canvas ref={ref} aria-hidden width={112} height={128} className="combo-cut" />;
 }
