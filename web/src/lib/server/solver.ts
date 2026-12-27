@@ -1,5 +1,6 @@
 import "server-only";
 import { fork, type ChildProcess } from "node:child_process";
+import { setPriority } from "node:os";
 import path from "node:path";
 import type { Solve } from "../trips/model";
 type Reply = { id: number; status: string; values: Record<string, number>; error?: string };
@@ -11,6 +12,8 @@ const send = (j: Job) => { j.tries++; child().send({ id: j.id, lp: j.lp, seconds
 function child() {
   if (S.p) return S.p;
   const p = fork(path.join(/* turbopackIgnore: true */ process.cwd(), "workers", "highs.mjs"), { execArgv: [], env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } as unknown as NodeJS.ProcessEnv });
+  // Planning can keep the processor busy for seconds. Pages for other visitors go first.
+  try { if (p.pid) setPriority(p.pid, 19); } catch { /* It still works, only less politely. */ }
   let over = false;
   const stop = (why: unknown) => { if (over) return; over = true; if (S.p === p) S.p = null; for (const j of [...S.wait.values()]) if (j.tries < 2) send(j); else { S.wait.delete(j.id); j.done({ id: j.id, status: "Error", values: {}, error: `The solver process stopped (${why}).` }); } };
   p.on("message", m => { const r = m as Reply, j = S.wait.get(r.id); S.wait.delete(r.id); j?.done(r); }); p.on("error", stop); p.on("exit", (code, signal) => stop(signal ?? code));

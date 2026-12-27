@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { checkPassword, endSession } from "@/lib/server/auth";
+import { checkPassword, endSession, forget } from "@/lib/server/auth";
 import { one, q } from "@/lib/server/db";
 import { dropFiles, dropUserFolder, saveImage } from "@/lib/server/files";
 import { authed, body, form, HttpError, limit } from "@/lib/server/http";
@@ -17,6 +17,7 @@ const schema = z.object({
 export const PATCH = authed(async ({ req, user }) => {
   const e = Object.entries(await body(req, schema));
   if (e.length) await q(`update profiles set ${e.map(([k], i) => `${k}=$${i + 2}`).join()} where user_id=$1`, [user.id, ...e.map(([k, v]) => ((k === "home" && v) || k === "measurements" || k === "rules" ? JSON.stringify(v) : v))]);
+  forget(user.id);
 });
 export const POST = authed(async ({ req, user }) => {
   const f = (await form(req)).get("avatar");
@@ -34,6 +35,6 @@ export const DELETE = authed(async ({ req, user }) => {
   const u = await one<{ password_hash: string }>("select password_hash from users where id=$1", [user.id]);
   if (!(await checkPassword(password, u?.password_hash))) throw new HttpError(403, "That password is not right. Nothing was deleted.");
   await endSession();
-  await q("delete from users where id=$1", [user.id]);
+  await q("delete from users where id=$1", [user.id]); forget(user.id);
   await dropUserFolder(user.id);
 });

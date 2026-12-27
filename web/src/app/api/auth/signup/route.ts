@@ -1,8 +1,9 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { emailToken, hashPassword, startSession } from "@/lib/server/auth";
 import { tx } from "@/lib/server/db";
 import { body, HttpError, limit, open, visitor } from "@/lib/server/http";
-import { appUrl, sendMail } from "@/lib/server/mail";
+import { mailConfigured, sendMail } from "@/lib/server/mail";
 
 const schema = z.object({ email: z.email("needs to be a real address").trim().toLowerCase().max(200), password: z.string().min(10, "needs at least 10 characters").max(200), name: z.string().trim().max(60).default("") });
 export const POST = open(async ({ req }) => {
@@ -17,5 +18,6 @@ export const POST = open(async ({ req }) => {
   });
   if (!id) throw new HttpError(409, "An account with that email already exists. Log in or reset the password.");
   await startSession(id);
-  await sendMail({ id, email }, "Confirm your email", `Open this link to confirm your address. It works for 48 hours.\n\n${appUrl()}/verify?token=${await emailToken(id, "verify")}`);
+  // Sending can take seconds, and the new visitor should not wait for it.
+  if (mailConfigured()) after(async () => { await sendMail({ id, email }, "verify", await emailToken(id, "verify")); }); else await sendMail({ id, email }, "verify", await emailToken(id, "verify"));
 });

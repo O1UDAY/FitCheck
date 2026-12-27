@@ -37,12 +37,21 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | --- | --- | --- |
 | `DATABASE_URL` | A PostgreSQL 15+ server | Embedded database in `.data/db` |
 | `NEON_DATABASE_URL` | A free Neon database. If `DATABASE_URL` is set too, everything is copied from there once, at the first start | `DATABASE_URL` or the embedded database |
+| `MAIL_SCRIPT_URL` | Real confirmation and reset emails from your own Gmail, free, up to 100 a day. See "Email" below | As in the next row |
 | `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window, on Render under "Logs". The owner passes the link on |
 | `ACCOUNT_MB` | How much one account may store in pictures. 0 means no limit | 120 when `FILES_IN_DB=1`, otherwise no limit |
-| `ALERT_EMAIL` | An email the first time a new error appears. Needs the two email settings above | Errors are only counted in the database and printed in the server window |
+| `ALERT_EMAIL` | An email the first time a new error appears. Needs `RESEND_API_KEY` and `MAIL_FROM` | Errors are only counted in the database and printed in the server window |
 | `SIGNUPS_PER_HOUR` | How many accounts one visitor may create in an hour | 20 |
 | `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |
 | `FILES_IN_DB` | Set to 1 to keep pictures in the database when the disk does not persist | Pictures are stored in `DATA_DIR` |
+
+## Email
+
+Render's free plan blocks the ports that ordinary email uses, so a small script in your own Google account sends the letters. It can only write the two letters in `tools/mail/Code.gs`, with links to this site.
+
+1. Open script.google.com, make a new project and paste in `tools/mail/Code.gs`. If the site has another address, change `SITE` in the first lines.
+2. Press **Deploy**, **New deployment**, and choose the type **Web app**. Set "Execute as" to yourself and "Who has access" to **Anyone**. Allow it to send email as you.
+3. Copy the web app address, which ends in `/exec`. Add it in Render under **Environment** as `MAIL_SCRIPT_URL` and save. Treat the address like a password.
 
 ## Checks
 

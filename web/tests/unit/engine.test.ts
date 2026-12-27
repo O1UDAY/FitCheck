@@ -30,6 +30,6 @@ describe("style engine", () => {
 describe("mail", () => {
   it("survives a mail outage and never keeps a reset link", async () => {
     process.env.RESEND_API_KEY = "test-only"; process.env.MAIL_FROM = "a@example.test"; const f = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("down")), e = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { sendMail } = await import("@/lib/server/mail"); await expect(sendMail({ id: "u", email: "b@example.test" } as never, "Reset", "http://x/reset?token=SECRET", true)).resolves.toBeFalsy(); expect(f).toHaveBeenCalled(); expect(JSON.stringify(rows)).not.toContain("SECRET"); expect(JSON.stringify(e.mock.calls)).not.toContain("SECRET"); f.mockRestore(); e.mockRestore(); delete process.env.RESEND_API_KEY; delete process.env.MAIL_FROM;
+    const { sendMail } = await import("@/lib/server/mail"); await expect(sendMail({ id: "u", email: "b@example.test" } as never, "reset", "SECRET")).resolves.toBeFalsy(); expect(f).toHaveBeenCalled(); expect(JSON.stringify(rows)).not.toContain("SECRET"); expect(JSON.stringify(e.mock.calls)).not.toContain("SECRET"); f.mockRestore(); e.mockRestore(); delete process.env.RESEND_API_KEY; delete process.env.MAIL_FROM;
   });
 });

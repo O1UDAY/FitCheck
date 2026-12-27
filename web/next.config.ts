@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg", "sharp", "highs"],
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // On Render, the network in front of the site compresses pages. Doing it here as well would only slow a small server down.
+  compress: !process.env.RENDER,
   devIndicators: false,
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   // Addresses from before the site was simplified.

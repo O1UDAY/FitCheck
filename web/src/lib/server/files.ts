@@ -8,6 +8,8 @@ import { HttpError } from "./http";
 
 export type FileRow = { id: string; path: string; mime: string; width: number; height: number };
 const MAX = 15 * 1024 * 1024, SMALL = ".512.webp";
+// One picture at a time uses less memory and leaves room for other visitors on a small server.
+if (process.env.RENDER) { sharp.concurrency(1); sharp.cache(false); }
 /** For hosts whose disk is wiped at every restart: pictures are kept in the database instead. */
 const inDb = () => process.env.FILES_IN_DB === "1";
 const full = (p: string) => path.join(/* turbopackIgnore: true */ dataDir(), "files", p);
@@ -46,18 +48,29 @@ export async function readOwned(userId: string, id: string) {
   const d = await one<{ data: Uint8Array }>("select data from file_data where file_id=$1", [id]);
   return d && { ...f, data: Buffer.from(d.data) };
 }
-/** The small copy of a picture. It is made on first use and kept, because making it is slow on a small server. */
+/** The small copies used last, kept in memory so that many visitors do not mean many trips to the database. A picture never changes under its id. */
+const hot = ((globalThis as unknown as { __hot?: { at: Map<string, Buffer>; bytes: number; turn: number } }).__hot ??= { at: new Map(), bytes: 0, turn: 0 }), HOT = 24 * 1024 * 1024;
+function cool(match: (key: string) => boolean) { hot.turn++; for (const [k, v] of hot.at) if (match(k)) { hot.at.delete(k); hot.bytes -= v.length; } }
+function warm(key: string, data: Buffer, turn: number) {
+  // Something was deleted while this was read, and it may have been this picture.
+  if (turn !== hot.turn || hot.at.has(key) || data.length > HOT / 8) return;
+  hot.at.set(key, data); hot.bytes += data.length;
+  for (const [k, v] of hot.at) { if (hot.bytes <= HOT) break; hot.at.delete(k); hot.bytes -= v.length; }
+}
+/** The small copy of a picture. It is made on first use and kept, because making it is slow on a small server. The key holds the owner, so nobody gets a picture of someone else from memory. */
 export async function readSmall(userId: string, id: string) {
-  const f = await one<FileRow>("select id,path,mime,width,height from files where user_id=$1 and id=$2", [userId, id]); if (!f || !f.mime.startsWith("image/")) return null; const at = full(f.path) + SMALL;
-  const kept = inDb() ? (await one<{ small: Uint8Array | null }>("select small from file_data where file_id=$1", [id]))?.small : await readFile(at).catch(() => null); if (kept) return Buffer.from(kept);
+  const key = `${userId}/${id}`, near = hot.at.get(key), turn = hot.turn; if (near) { hot.at.delete(key); hot.at.set(key, near); return near; }
+  const f = await one<FileRow & { small: Uint8Array | null }>(inDb() ? "select f.id,f.path,f.mime,f.width,f.height,d.small from files f left join file_data d on d.file_id=f.id where f.user_id=$1 and f.id=$2" : "select id,path,mime,width,height,null as small from files where user_id=$1 and id=$2", [userId, id]); if (!f || !f.mime.startsWith("image/")) return null; const at = full(f.path) + SMALL;
+  const kept = inDb() ? f.small : await readFile(at).catch(() => null); if (kept) { const b = Buffer.from(kept); warm(key, b, turn); return b; }
   const big = await readOwned(userId, id); if (!big) return null; const small = await sharp(big.data).resize(512, 512, { fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer();
   // Losing the copy costs time only, so a failed save is not a failed picture.
-  await (inDb() ? q("update file_data set small=$2 where file_id=$1", [id, small]) : writeFile(at, small)).catch(() => {}); return small;
+  await (inDb() ? q("update file_data set small=$2 where file_id=$1", [id, small]) : writeFile(at, small)).catch(() => {}); warm(key, small, turn); return small;
 }
 export async function dropFiles(userId: string, ids: (string | null | undefined)[]) {
   const list = ids.filter(Boolean);
   if (!list.length) return;
   const rows = await q<{ path: string }>("delete from files where user_id=$1 and id=any($2::uuid[]) returning path", [userId, list]);
+  const gone = new Set(list.map(id => `${userId}/${id}`)); cool(k => gone.has(k));
   await Promise.all(rows.flatMap(r => [rm(full(r.path), { force: true }), rm(full(r.path) + SMALL, { force: true })]));
 }
 /** For saves with several steps. If a later step fails, every picture passed through keep() is removed again. */
@@ -65,7 +78,7 @@ export async function allOrNothing<T>(userId: string, fn: (keep: <F extends { id
   const ids: string[] = [];
   try { return await fn(async f => { const s = await f; ids.push(s.id); return s; }); } catch (e) { await dropFiles(userId, ids); throw e; }
 }
-export const dropUserFolder = (userId: string) => rm(full(userId), { recursive: true, force: true });
+export const dropUserFolder = (userId: string) => { cool(k => k.startsWith(userId + "/")); return rm(full(userId), { recursive: true, force: true }); };
 
 /** Difference hash on the cutout. Near-identical pictures give nearly the same 64 bits. */
 export async function dhash(data: Buffer) {

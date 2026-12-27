@@ -15,23 +15,35 @@ export async function checkPassword(p: string, stored?: string) {
   const [s, h] = (stored ?? `${"00".repeat(16)}:${"00".repeat(32)}`).split(":");
   return timingSafeEqual(await kdf(p, Buffer.from(s, "hex"), 32, OPT), Buffer.from(h, "hex")) && !!stored;
 }
+/** Who a session belongs to, remembered for a short time. One page asks for dozens of pictures, and each of them would otherwise ask the database again. This server is the only one, so a change is seen at once through forget(). */
+const seen = ((globalThis as unknown as { __seen?: { at: Map<string, { user: User; until: number }>; turn: number } }).__seen ??= { at: new Map(), turn: 0 }), KEEP = 20_000;
+export function forget(userId: string) { seen.turn++; for (const [k, v] of seen.at) if (v.user.id === userId) seen.at.delete(k); }
+let swept = 0;
+/** Clears what has expired, at most once an hour, without making anybody wait. */
+function sweep() {
+  if (Date.now() - swept < 36e5) return; swept = Date.now();
+  void (async () => { for (const old of ["sessions where expires_at<now()", "email_tokens where expires_at<now()", "rate_limits where reset_at<now()", "outbox where created_at<now()-interval '30 days'", "weather_cache where fetched_at<now()-interval '90 days'"]) await q(`delete from ${old}`); })().catch(e => { swept = 0; console.error("Clearing old rows failed:", e instanceof Error ? e.message : e); });
+}
 const DAYS = 30, COOKIE = "session";
 export async function startSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
-  // Housekeeping, so that nothing expired piles up.
-  for (const old of ["sessions where expires_at<now()", "email_tokens where expires_at<now()", "rate_limits where reset_at<now()", "outbox where created_at<now()-interval '30 days'", "weather_cache where fetched_at<now()-interval '90 days'"]) await q(`delete from ${old}`);
+  sweep();
   await q("insert into sessions(token_hash,user_id,expires_at) values ($1,$2,now()+make_interval(days=>$3))", [sha(token), userId, DAYS]);
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DAYS * 86400, secure: appUrl().startsWith("https:") });
 }
 export async function endSession() {
   const c = await cookies(), t = c.get(COOKIE)?.value;
-  if (t) await q("delete from sessions where token_hash=$1", [sha(t)]);
+  if (t) { seen.turn++; seen.at.delete(sha(t)); await q("delete from sessions where token_hash=$1", [sha(t)]); }
   c.delete(COOKIE);
 }
 export async function currentUser(): Promise<User | null> {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
-  return (await one<User>(`select u.id,u.email,u.email_verified_at is not null as verified,p.display_name as name,p.theme from sessions s join users u on u.id=s.user_id join profiles p on p.user_id=u.id where s.token_hash=$1 and s.expires_at>now()`, [sha(t)])) ?? null;
+  const key = sha(t), had = seen.at.get(key); if (had && had.until > Date.now()) return had.user;
+  const turn = seen.turn, user = (await one<User>(`select u.id,u.email,u.email_verified_at is not null as verified,p.display_name as name,p.theme from sessions s join users u on u.id=s.user_id join profiles p on p.user_id=u.id where s.token_hash=$1 and s.expires_at>now()`, [key])) ?? null;
+  // Something was forgotten while this was read, so the answer may be old already.
+  if (user && turn === seen.turn) { if (seen.at.size > 2000) seen.at.clear(); seen.at.set(key, { user, until: Date.now() + KEEP }); } else seen.at.delete(key);
+  return user;
 }
 export async function requireUser() { return (await currentUser()) ?? redirect("/login"); }
 

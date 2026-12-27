@@ -1,5 +1,26 @@
 # Test report
 
+## Reset links by email, and many visitors at once, 27 December 2026
+
+**Email:** reset and confirmation links can go out from the owner's Gmail through `tools/mail/Code.gs`. It needs `MAIL_SCRIPT_URL` in Render. Until that is set, the site still says that it cannot send email. Tested with a stand-in for Gmail, not yet with a real letter.
+
+**Speed:** who is logged in is remembered for 20 seconds, small pictures stay in memory (24 MB at most), clearing old rows no longer holds up a login, Render's network does the compressing, and trip planning gets the lowest priority.
+
+| Processor time for one visit, on the development laptop | Before | After |
+| --- | --- | --- |
+| Small picture | 6 ms, partly for making the small copy | 1.3 ms |
+| Script file | 2.0 to 3.8 ms | 0.7 ms |
+| Wardrobe page | 4.0 to 4.5 ms | 3.1 ms |
+| List of clothes | 2.3 to 2.6 ms | 2.1 ms |
+
+One trip of nine days takes about 9 seconds to plan. Another visitor's requests took 25 ms at worst meanwhile, on the laptop.
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 151 of 151 passed, with three new ones |
+| Browser tests in Edge, production build | 77 of 77 passed in one run |
+
 ## Ready to share with friends, 27 December 2026
 
 **Checked on the live site without logging in:** clothes, outfits, trips, wishes, profile, friends, backup and pictures all answer 401, and the pages lead to the login.
