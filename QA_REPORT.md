@@ -1,5 +1,26 @@
 # Test report
 
+## The name FitCheck, 27 December 2026
+
+**What changed:** the site is called FitCheck in the header, browser tab, login page, invitations, the save button for shops and when installed on a phone. The word on the login page was made smaller so it fits. Backups now hold `fitcheck.json`. Older ones with `toile.json` still open, and there is a test for both.
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 140 of 140 passed |
+| Browser tests in Edge, production build | 76 of 77 passed in one run, and the last one, which needs private photos, passed in a run of its own. After the word on the login page was fitted to its panel, the 13 account and backup tests passed again |
+
+## Staying awake on the free plan, 27 December 2026
+
+**What changed:** the starter asks the site's own public address for one small fixed file every 10 minutes, so Render does not put it to sleep. It does not touch the database. On the 31st it stops, so that the account's 750 free hours cannot run out.
+
+| Check | Result |
+| --- | --- |
+| Starter with a stand-in public address | Requests arrive at the set pace. None with the setting off, none on the 31st, none away from Render |
+| ESLint, unit tests | No errors, 140 of 140 passed |
+
+**Limits:** Render can still restart a free service at any time, and every update takes a moment. The first visit after a sleep on the 31st takes about a minute.
+
 ## Outfits on a canvas, 27 December 2026
 
 **What changed:** outfits are no longer drawn in layers as if worn. Every outfit is a flat canvas with its pieces side by side, each one whole: tops above, the bottom on the right, shoes at the lower left, small things in between. It is the same in the Planner, Dress me, Ideas, Lookbooks, Packing, Friends, the Outfit builder and on the login page. The try-on view, the points on garments, the layer list and the use of an own photo in the builder were removed. The builder has buttons under the canvas for the previous outfit, clearing, saving and the next outfit. The page for cutting a garment out by hand stays, for cutouts that are not clean.

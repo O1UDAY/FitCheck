@@ -1,6 +1,6 @@
 # FitCheck
 
-A free digital wardrobe that dresses you from the clothes you already own. Inside the app it is called Toile.
+A free digital wardrobe that dresses you from the clothes you already own. Inside the app it is called FitCheck.
 
 ![Planner](qa/screenshots/planner-1440.png)
 

@@ -11,7 +11,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { const e = (x: ErrorEvent) => report(x.message), p = (x: PromiseRejectionEvent) => report(x.reason instanceof Error ? x.reason.message : String(x.reason)); addEventListener("error", e); addEventListener("unhandledrejection", p); return () => { removeEventListener("error", e); removeEventListener("unhandledrejection", p); }; }, []);
   return <>
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:p-4 focus:bg-[var(--ink)] focus:text-[var(--bg)]">Skip to content</a>
-    <header className="flex items-center justify-between gap-8 px-[clamp(16px,3.4vw,52px)] pt-4 pb-3"><Go href="/" className="font-[family-name:var(--disp)] text-[27px] leading-none" style={{ fontWeight: "var(--dw)", fontStretch: "var(--ds)" }}>Toile</Go>
+    <header className="flex items-center justify-between gap-8 px-[clamp(16px,3.4vw,52px)] pt-4 pb-3"><Go href="/" className="font-[family-name:var(--disp)] text-[27px] leading-none" style={{ fontWeight: "var(--dw)", fontStretch: "var(--ds)" }}>FitCheck</Go>
       <nav aria-label="Main" className="nav hidden min-[1101px]:flex gap-6">{NAV.map(([h, n]) => <Go key={h} href={h} {...cur(h)}>{n}</Go>)}</nav></header>
     <main id="main">{children}</main>
     <nav aria-label="Main" className="min-[1101px]:hidden fixed inset-x-0 bottom-0 z-40 bg-[var(--panel)] border-t border-[var(--line)] pb-[env(safe-area-inset-bottom)]">

@@ -1,4 +1,4 @@
-# Toile
+# FitCheck
 
 A free digital wardrobe: a planner with an outfit for each day, a shuffle, an outfit builder, packing lists, wishlist, moodboards, stats and sharing with friends. Everything works on the clothes you own.
 
@@ -75,7 +75,8 @@ The site needs a Node server that stays running and a disk that persists. A serv
 
 `render.yaml` in the main folder describes the whole setup: one web service and one PostgreSQL database, both on the free plan. In Render choose New, Blueprint, and pick this repository. Limits of the free plan, read in December 2026:
 
-- The site sleeps after 15 minutes without visitors. The next visit takes about a minute.
+- Render puts a free site to sleep after 15 minutes without visitors, and the next visit takes about a minute. `scripts/start.mjs` stops that with one small request to the site's own address every 10 minutes. Set `KEEP_AWAKE_MINUTES=0` to turn it off.
+- An account has 750 free hours a month for all its web services together, and Render stops them all when these run out. Awake all the time, this site needs up to 720, because it may still sleep on the 31st. That leaves at least 30 hours for other services.
 - The disk is wiped at every restart, so `FILES_IN_DB=1` keeps pictures in the database, which holds 1 GB.
 - **The free database expires after 30 days.** Render deletes it 14 days later unless it is upgraded, with every account, garment and photo in it. There are no backups.
 - The service has 512 MB of memory and a tenth of a processor, so planning a trip is slower than on your own computer.
