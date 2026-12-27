@@ -37,7 +37,8 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | --- | --- | --- |
 | `DATABASE_URL` | A PostgreSQL 15+ server | Embedded database in `.data/db` |
 | `NEON_DATABASE_URL` | A free Neon database. If `DATABASE_URL` is set too, everything is copied from there once, at the first start | `DATABASE_URL` or the embedded database |
-| `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window |
+| `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window, on Render under "Logs". The owner passes the link on |
+| `ACCOUNT_MB` | How much one account may store in pictures. 0 means no limit | 120 when `FILES_IN_DB=1`, otherwise no limit |
 | `ALERT_EMAIL` | An email the first time a new error appears. Needs the two email settings above | Errors are only counted in the database and printed in the server window |
 | `SIGNUPS_PER_HOUR` | How many accounts one visitor may create in an hour | 20 |
 | `APP_URL` | Correct links and secure cookies on a public address. On Render its own address is used by itself | `http://localhost:3000` |

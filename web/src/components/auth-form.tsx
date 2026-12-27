@@ -12,7 +12,7 @@ export function AuthForm({ kind, token, join = "" }: { kind: "login" | "signup" 
     e.preventDefault(); setErr(""); setBusy(true);
     const d = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      if (kind === "forgot") { const r = await api<{ mailConfigured: boolean }>("auth/reset", "POST", d); setDone(r.mailConfigured ? "If that address has an account, a link is on its way. It works for one hour." : "Email is not set up on this site, so no message was sent. If that address has an account, the link is printed in the server window."); }
+      if (kind === "forgot") { const r = await api<{ mailConfigured: boolean }>("auth/reset", "POST", d); setDone(r.mailConfigured ? "If that address has an account, a link is on its way. It works for one hour." : "This site cannot send email yet, so no message was sent. Ask the person who shared the site with you for your reset link. It works for one hour."); }
       else if (kind === "reset") { await api("auth/reset", "PUT", { ...d, token }); setDone("Your password is changed and other devices are logged out."); }
       else { await api(`auth/${kind}`, "POST", d); location.href = join ? `/friends/join?token=${encodeURIComponent(join)}` : "/"; return; }
     } catch (x) { setErr((x as Error).message); }

@@ -1,5 +1,17 @@
 # Test report
 
+## Ready to share with friends, 27 December 2026
+
+**Checked on the live site without logging in:** clothes, outfits, trips, wishes, profile, friends, backup and pictures all answer 401, and the pages lead to the login.
+
+**What changed:** one account may store 120 MB of pictures, because everyone shares the 1 GB of the free database. The page for a forgotten password now says to ask the owner for the link, since the site cannot send email yet.
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 148 of 148 passed, with a new one for the space limit |
+| Browser tests in Edge, production build | 77 of 77 passed in one run |
+
 ## Itineraries made as slides, 27 December 2026
 
 **What was wrong:** a PDF made as slides was read line by line. Its overview page landed on day 1, and labels such as MORNING or NIGHT STAY, which stand on lines of their own, were lost.

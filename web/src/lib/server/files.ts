@@ -12,7 +12,10 @@ const MAX = 15 * 1024 * 1024, SMALL = ".512.webp";
 const inDb = () => process.env.FILES_IN_DB === "1";
 const full = (p: string) => path.join(/* turbopackIgnore: true */ dataDir(), "files", p);
 
+/** How much one account may store. Everyone shares the space of the database, so by default there is a limit only when pictures are kept in it. */
+const room = () => Number(process.env.ACCOUNT_MB || (inDb() ? 120 : 0)) * 1024 * 1024;
 async function put(userId: string, kind: string, ext: string, mime: string, data: Buffer, width?: number, height?: number) {
+  const most = room(); if (most > 0 && Number((await one<{ n: string }>("select coalesce(sum(bytes),0) n from files where user_id=$1", [userId]))?.n) + data.length > most) throw new HttpError(413, `Your pictures fill the ${Math.round(most / 1048576)} MB this account may use. Delete some clothes or photos, then try again.`);
   const id = randomUUID(), rel = `${userId}/${id}.${ext}`;
   if (!inDb()) { await mkdir(full(userId), { recursive: true }); await writeFile(full(rel), data); }
   try { await q("insert into files(id,user_id,kind,path,mime,bytes,width,height) values ($1,$2,$3,$4,$5,$6,$7,$8)", [id, userId, kind, rel, mime, data.length, width ?? null, height ?? null]); if (inDb()) await q("insert into file_data(file_id,data) values ($1,$2)", [id, data]); }
