@@ -20,8 +20,8 @@ export const isType = (category: string, sub: string) => !!TYPES[category as Cat
 /** Only fixed words and a named colour go in, never text somebody typed. */
 export function wording(category: string, sub: string, hex: string, dark: boolean) {
   const what = `${family(hex)} ${sub.toLowerCase()}`, back = dark ? "plain even mid-grey background, no shadow" : "pure white background, no shadow";
-  const neat = category === "footwear" ? "Clean, seen from the same angle, the same pair" : category === "accessories" ? "Clean and neat, seen from the front" : "Freshly ironed and completely wrinkle free, neatly laid out, symmetrical, front view, sleeves and legs straight";
-  return `Turn this into a professional online shop product photo of the same ${what}. ${neat}, whole item visible, centred on a ${back}, soft even studio light. Keep the exact same item: same colour, fabric, pattern, print, logo, pockets, buttons, zips, seams, length and shape. Add nothing. No person, no hanger, no mannequin, no extra text.`;
+  const neat = category === "footwear" ? "Clean, seen from the same angle, the same pair" : category === "accessories" ? "Clean and neat, seen from the front" : `Front view, symmetrical, as if worn by an invisible person. ${category === "bottoms" ? "Both legs hang straight down, side by side" : "Shoulders level, both sleeves hang straight down close to the body"}. The fabric is freshly steamed and perfectly smooth, with no wrinkles, creases or fold lines anywhere`;
+  return `Turn this into a professional online shop product photo of the same ${what}. ${neat}, whole item visible, centred on a ${back}, soft even studio light. Keep the exact same item: same colour, fabric, pattern, print, logo, pockets, buttons, zips, seams, length and shape. Do not add a pocket, label or logo that is not in the photo. No person, no hanger, no mannequin, no extra text.`;
 }
 export async function redraw(u: string, picture: Blob, o: { category: string; subcategory: string; colour: string; dark: boolean; seed: number }) {
   if (!redrawOn()) throw new HttpError(503, "Redrawing is not set up on this site yet.");
