@@ -1,5 +1,15 @@
 # Test report
 
+## Side-view shoes and designs, 27 December 2026
+
+**Shoes.** The seven suggested kinds are now shown from the side. The sole, laces and lining keep their own colour through a second picture, because telling them apart by brightness left streaks. Shoes take about a third less width in every outfit.
+
+**Designs.** Some suggested sweatshirts, bombers, coats and formal trousers now have a raglan cut, varsity ribs, checks or pinstripes. Every tone stays visible in dark and light colours. Checks and pinstripes are not suggested next to a pattern that is already worn.
+
+**Checked by eye.** Every new picture in nine colours.
+
+**Tests.** TypeScript and ESLint found no errors. All 166 unit tests passed. In the full browser run 82 of 86 passed. The other four stopped because planning a trip took longer than 12 seconds while the computer was busy with other work. Their four files were then run again by themselves, and all 31 tests in them passed.
+
 ## Shop pictures, 27 December 2026
 
 **What.** Filters can only soften creases. A free image AI at Cloudflare can now redraw a cut out garment as a shop picture, for uploads, pieces already in the wardrobe and wishes. The person is asked first, sees both pictures and chooses. The real photo is always kept. The main colour of the real garment is put back afterwards.

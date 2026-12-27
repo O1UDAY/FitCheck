@@ -160,7 +160,7 @@ There is no AI in any of these steps. The weather service receives only coordina
 | U²-Net small (background removal on devices that cannot run ISNet) | Apache 2.0 |
 | MediaPipe pose, segmentation and image models | Published by Google. Read the model cards before commercial use |
 | Weather data | Open-Meteo, CC BY 4.0. The credit on the Trips page must stay |
-| Suggested clothes in Ideas (`public/shop`) | Clothes: AI-made pictures. Shoes: photos from Amazon Berkeley Objects (CC BY 4.0). See `public/shop/CREDITS.md` |
+| Suggested clothes in Ideas (`public/shop`) | AI-made pictures. See `public/shop/CREDITS.md` |
 | Person in the try-on view | A photo from Pexels, under the Pexels licence. Credited in Account |
 | Garment pictures used in tests and screenshots | Mostly made from the MakeHuman library, CC0 and CC BY. Authors are in `public/garments/CREDITS.md`, which must stay |
 

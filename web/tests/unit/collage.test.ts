@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { lay, STOCK, TALL, wornWith, type Extra } from "@/lib/collage";
+import { blank, designFor, DESIGNS, lay, STOCK, stockOf, TALL, wornWith, type Extra } from "@/lib/collage";
 import { slotOf, type Item } from "@/lib/items";
 import { KINDS } from "@/lib/style/ideas";
 import { item } from "./kit";
@@ -20,6 +20,13 @@ describe("an outfit on a canvas", () => {
   it("still finds room when there are two of a kind", () => { const [a, b] = lay([tee, jeans, item({ name: "Other", category: "bottoms", subcategory: "Chinos" })]).map(x => x[1]); expect(a).not.toEqual(b); });
 });
 it("has a photo for every kind that can be suggested", () => { for (const [g, types] of Object.entries(KINDS)) for (const t of [...types, ...(g === "layer" ? ["T-shirt", "Shirt"] : [])]) expect(existsSync(`public/shop/${STOCK[t]?.file}.webp`), t).toBe(true); });
+it("has the pictures for soles and designs too", () => { for (const s of Object.values(STOCK)) if (s.own) expect(existsSync(`public/shop/${s.file}-own.webp`), s.file).toBe(true); for (const d of Object.values(DESIGNS)) expect(existsSync(`public/shop/${d.file}.webp`), d.file).toBe(true); });
+it("gives some suggestions a design, but nothing loud beside a pattern you wear", () => {
+  const hexes = ["#1c1c1e", "#232c45", "#6b4a32", "#5c6040", "#4a4d52", "#d9c7a5"], checked = item({ name: "Mine", subcategory: "Overshirt", pattern: "check" });
+  expect(hexes.some(h => designFor("Coat", h))).toBe(true); expect(hexes.some(h => designFor("Coat", h, [checked]))).toBe(false); expect(hexes.some(h => designFor("Sweatshirt", h, [checked]))).toBe(true); expect(designFor("Jeans", hexes[0])).toBeNull();
+  const h = hexes.find(x => designFor("Coat", x))!, x = { type: "Coat", category: "tops" as const, hex: h }; expect(stockOf(blank(x))).toEqual({ file: "coat-check", design: true }); expect(stockOf(blank(x, [checked])).file).toBe("coat");
+});
+it("keeps shoes much smaller than the clothes", () => { for (const l of [[tee, jeans, shoes], [coat, tee, jeans, shoes], [coat, knit, tee, jeans, shoes]]) { const at = lay(l as Item[]), of = (n: string) => at.find(([i]) => i.name === n)![1], s = of("Shoes"), j = of("Jeans"); expect(s[2] * s[3]).toBeLessThan(j[2] * j[3] * 0.26); } });
 it("puts the suggested piece in the right place among your own", () => {
   const own = [tee, knit, jeans, shoes], x = (group: Extra["group"], type: string, mine = null as Extra["own"]): Extra => ({ group, type, category: cat[group], hex: "#232c45", own: mine }), names = (e: Extra) => wornWith(own, e).map(i => i.name);
   expect(names(x("layer", "Coat"))).toEqual(["Tee", "Knit", "Jeans", "Shoes", "Coat"]); expect(names(x("top", "Shirt"))).toEqual(["Jeans", "Shoes", "Shirt"]); expect(names(x("bottom", "Chinos"))).toEqual(["Tee", "Knit", "Shoes", "Chinos"]); expect(names(x("shoes", "Boots"))).toEqual(["Tee", "Knit", "Jeans", "Boots"]);
