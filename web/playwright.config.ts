@@ -10,6 +10,6 @@ export default defineConfig({
   webServer: [
     ...(process.env.E2E_DB ? [{ command: "node tests/e2e/pg-bridge.mjs", port: 3198 }] : []),
     { command: "node tests/e2e/fake-web.mjs", port: 3199 },
-    { command: "npx next start -p 3100 > .data-test/server.log 2>&1", port: 3100, timeout: 60_000, stdout: "ignore", env: { NEXT_DIST_DIR: ".next-e2e", DATA_DIR: path.resolve(".data-test", "e2e-" + run), FORECAST_URL: "http://localhost:3199/forecast", TEST_SHOP: "http://localhost:3199", SIGNUPS_PER_HOUR: "1000", TEST_CLOTHES: "1", ...(process.env.E2E_DB ? { DATABASE_URL: "postgres://test:test@127.0.0.1:3198/test", FILES_IN_DB: "1" } : {}) } },
+    { command: "npx next start -p 3100 > .data-test/server.log 2>&1", port: 3100, timeout: 60_000, stdout: "ignore", env: { NEXT_DIST_DIR: ".next-e2e", DATA_DIR: path.resolve(".data-test", "e2e-" + run), FORECAST_URL: "http://localhost:3199/forecast", TEST_SHOP: "http://localhost:3199", TEST_REDRAW: "http://localhost:3199", CLOUDFLARE_ACCOUNT_ID: "test-account", CLOUDFLARE_AI_TOKEN: "test-token", SIGNUPS_PER_HOUR: "1000", TEST_CLOTHES: "1", ...(process.env.E2E_DB ? { DATABASE_URL: "postgres://test:test@127.0.0.1:3198/test", FILES_IN_DB: "1" } : {}) } },
   ],
 });

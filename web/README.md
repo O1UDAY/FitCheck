@@ -38,6 +38,7 @@ Copy `.env.example` to `.env.local` and fill in what you need.
 | `DATABASE_URL` | A PostgreSQL 15+ server | Embedded database in `.data/db` |
 | `NEON_DATABASE_URL` | A free Neon database. If `DATABASE_URL` is set too, everything is copied from there once, at the first start | `DATABASE_URL` or the embedded database |
 | `MAIL_SCRIPT_URL` | Real confirmation and reset emails from your own Gmail, free, up to 100 a day. See "Email" below | As in the next row |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | Shop pictures. See "Shop pictures" below | The feature is hidden and photos are only cut out and ironed on the device |
 | `RESEND_API_KEY`, `MAIL_FROM` | Real confirmation and reset emails | Confirmation links appear in Account. Reset links are printed in the server window, on Render under "Logs". The owner passes the link on |
 | `ACCOUNT_MB` | How much one account may store in pictures. 0 means no limit | 120 when `FILES_IN_DB=1`, otherwise no limit |
 | `ALERT_EMAIL` | An email the first time a new error appears. Needs `RESEND_API_KEY` and `MAIL_FROM` | Errors are only counted in the database and printed in the server window |
@@ -52,6 +53,16 @@ The site installs as an app, without an app store. On iPhone: open it in Safari,
 - `web/public/sw.js` keeps the last pages, clothes and trips a phone opened, so they can be read without a connection. Changes need a connection. Logging in or out empties that copy.
 - Run `node scripts/make-icons.mjs` in `web` after changing the logo.
 - Putting it in the App Store or Play Store is not part of this project. Both need a paid developer account.
+
+## Shop pictures
+
+An image AI, FLUX.2 [klein] 4B on Cloudflare Workers AI, redraws a cut out garment ironed and straight. Each person is asked first. Only the garment on a plain background is sent, 504 pixels wide. The browser then cuts the result out and gives it the main colour of the real garment. The person compares both pictures and chooses. The AI can change small details such as pockets, print or text.
+
+1. Make a free Cloudflare account and open **Workers AI**, then **Use REST API**.
+2. Press **Create a Workers AI API Token**, keep what is filled in, create it and copy it. Copy the **Account ID** from the same page.
+3. In Render add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` under **Environment** and save. Treat the token like a password.
+
+Cost: nothing on the Workers Free plan, which stops at 10,000 units a day. One picture takes about 110. The site stops at 85 pictures a day, and at 40 for one person.
 
 ## Email
 

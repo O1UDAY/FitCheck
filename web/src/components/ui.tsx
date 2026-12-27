@@ -13,7 +13,7 @@ export function Modal({ open, onClose, title, children, width }: { open: boolean
   const r = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = r.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   return <dialog ref={r} className="modal" style={{ "--w": `${width ?? 620}px` } as React.CSSProperties} aria-label={title} onClose={onClose} onClick={e => e.target === r.current && onClose()}>
-    {open && <><div className="flex items-start justify-between gap-6 mb-5"><h2>{title}</h2><button className="lnk shrink-0" onClick={onClose}>Close</button></div>{children}</>}
+    {open && <><div className="flex items-start justify-between gap-6 mb-5"><h2>{title}</h2><button type="button" className="lnk shrink-0" onClick={onClose}>Close</button></div>{children}</>}
   </dialog>;
 }
 export function Confirm({ ask, more, onClose }: { ask: { title: string; text: string; yes: string; /** For a step that takes nothing away. */ good?: boolean; run: () => Promise<unknown> } | null; more?: ReactNode; onClose: () => void }) {

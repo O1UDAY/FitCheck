@@ -53,6 +53,23 @@ export function patches(a: Float32Array, d: Uint8ClampedArray, W: number, H: num
   for (let i = 0; i < a.length; i++) { if (core[i] || seen[i]) continue; const q = [i]; seen[i] = 1; let edge = false; for (let h = 0; h < q.length; h++) { const p = q[h], x = p % W; for (const o of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (o >= 0 && o < a.length) { if (a[o + (o - p) * (r + 1)] < 0.3) edge = true; if (!core[o] && !seen[o]) { seen[o] = 1; q.push(o); } } } if (q.length > n * (edge ? 0.0012 : 0.004) && q.length < n * 0.12) { cut += q.length; for (const p of q) gone[p] = 1; } }
   if (!cut) return 0; const wide = grow(gone, W, H, r + 2); for (let i = 0; i < a.length; i++) if (wide[i] && (gone[i] || like[i])) a[i] = 0; return cut / n;
 }
+/** Puts back pale checks and stripes that were taken for the pale wall behind them. Works on a plain wall only, and only when several pieces are missing, so a hanger or the gap beside a sleeve stays out. Returns how many pieces came back. */
+export function pale(a: Float32Array, d: Uint8ClampedArray, W: number, H: number) {
+  const edge: number[] = []; for (let x = 0; x < W; x += 4) edge.push(x, (H - 1) * W + x); for (let y = 0; y < H; y += 4) edge.push(y * W, y * W + W - 1);
+  const mid = (k: number) => edge.map(i => d[i * 4 + k]).sort((x, y) => x - y)[edge.length >> 1], wall = [mid(0), mid(1), mid(2)], light = (i: number) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3, wl = (wall[0] + wall[1] + wall[2]) / 3;
+  const tint = (i: number) => { const l = light(i); return Math.hypot(d[i * 4] - l - wall[0] + wl, d[i * 4 + 1] - l - wall[1] + wl, d[i * 4 + 2] - l - wall[2] + wl); };
+  if (edge.filter(i => a[i] < 0.5 && tint(i) < 7 && Math.abs(light(i) - wl) < 26).length < edge.length * 0.9) return 0;
+  // The wall is what can be reached from the border without a sudden change. Soft shadows belong to it.
+  const out = new Uint8Array(a.length), q = edge.filter(i => a[i] < 0.5 && tint(i) < 7); for (const i of q) out[i] = 1;
+  for (let h = 0; h < q.length; h++) { const p = q[h], x = p % W; for (const i of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (i >= 0 && i < a.length && !out[i] && a[i] < 0.7 && tint(i) < 7 && Math.abs(light(i) - light(p)) < 8) { out[i] = 1; q.push(i); } }
+  // A missing piece has garment on at least three sides.
+  const sides = new Uint8Array(a.length); for (let y = 0; y < H; y++) { for (let x = 0, on = 0; x < W; x++) { const i = y * W + x; if (a[i] > 0.6) on = 1; sides[i] += on; } for (let x = W - 1, on = 0; x >= 0; x--) { const i = y * W + x; if (a[i] > 0.6) on = 1; sides[i] += on; } } for (let x = 0; x < W; x++) { for (let y = 0, on = 0; y < H; y++) { const i = y * W + x; if (a[i] > 0.6) on = 1; sides[i] += on; } for (let y = H - 1, on = 0; y >= 0; y--) { const i = y * W + x; if (a[i] > 0.6) on = 1; sides[i] += on; } }
+  let all = 0; for (const v of a) if (v > 0.6) all++; const seen = new Uint8Array(a.length), found: number[][] = [];
+  for (let i = 0; i < a.length; i++) { if (seen[i] || out[i] || a[i] > 0.6 || sides[i] < 3) continue; const u = [i]; seen[i] = 1; for (let h = 0; h < u.length; h++) { const p = u[h], x = p % W; for (const n of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (n >= 0 && n < a.length && !seen[n] && !out[n] && a[n] <= 0.6 && sides[n] >= 3) { seen[n] = 1; u.push(n); } } found.push(u); }
+  // A gap that shows the wall has its colour. Pale cloth of the same colour cannot be told apart, except when it repeats.
+  const big = found.filter(u => u.length > all * 0.002), cloth = big.filter(u => u.reduce((n, i) => n + (tint(i) > 7 || Math.abs(light(i) - wl) > 12 ? 1 : 0), 0) > u.length * 0.5); if (big.length < 5) return 0;
+  const back = big.length >= 8 ? big : cloth; if (back.length < 4) return 0; const leave = new Uint8Array(a.length); for (const u of big) if (!back.includes(u)) for (const i of u) leave[i] = 1; for (let i = 0; i < a.length; i++) if (!out[i] && !leave[i] && sides[i] >= 3) a[i] = 1; return back.length;
+}
 /** Drops half-seen things and loose scraps. Clear parts at least a fifth of the largest stay, so a pair of shoes stays a pair. */
 export function tidy(from: Float32Array, W: number, H: number) {
   const a = from.slice(); noThreads(a, W, H);
@@ -68,7 +85,7 @@ export async function findSubject(src: HTMLCanvasElement, { quick = false, gaps 
   if (onLoad) listeners.add(onLoad); let a: Float32Array | null = null, N = 320;
   try { const t = quick && !(await hasCard()) ? null : await loadCareful(); if (t && (t.gpu || !quick)) { a = await run(t, src); N = t.size; } } catch { careful = Promise.resolve(null); } finally { if (onLoad) listeners.delete(onLoad); }
   if (!a) { const t = await loadSmall(); a = await run(t, src); N = t.size; }
-  const c = canvas(N, N), g = c.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, N, N); if (gaps) patches(a, g.getImageData(0, 0, N, N).data, N, N); const m = g.createImageData(N, N), o = tidy(a, N, N); for (let i = 0; i < N * N; i++) m.data[i * 4 + 3] = 255 * o[i]; g.putImageData(m, 0, 0);
+  const c = canvas(N, N), g = c.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, N, N); if (gaps) { const px = g.getImageData(0, 0, N, N).data; if (!pale(a, px, N, N)) patches(a, px, N, N); } const m = g.createImageData(N, N), o = tidy(a, N, N); for (let i = 0; i < N * N; i++) m.data[i * 4 + 3] = 255 * o[i]; g.putImageData(m, 0, 0);
   const big = canvas(src.width, src.height), b = big.getContext("2d", { willReadFrequently: true })!; b.imageSmoothingQuality = "high"; b.drawImage(c, 0, 0, src.width, src.height); return big;
 }
 /** Takes out the one thing that was pressed: everything joined to that spot whose colour changes only gradually. Returns false when there was nothing there. */

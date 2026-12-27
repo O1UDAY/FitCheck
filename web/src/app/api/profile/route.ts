@@ -12,6 +12,7 @@ const schema = z.object({
   display_name: z.string().trim().min(1).max(60), height_cm: z.int().min(80).max(250).nullable(), measurements: z.record(z.string().max(20), z.number().min(10).max(250)),
   styles: z.array(z.string().max(30)).max(15), colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(12), temp_sensitivity: z.int().min(-2).max(2), theme: z.enum(["gallery", "atelier", "cyber", "board", "closet", "street"]),
   home: z.object({ name: z.string().max(120), region: z.string().max(120), country: z.string().max(120), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), elevation: z.number().nullable(), timezone: z.string().max(60) }).nullable(),
+  redraw: z.boolean().nullable(),
   rules: z.record(z.string().max(60), z.object({ off: z.boolean().optional(), value: z.number().min(-60).max(5000).optional() })),
 }).partial();
 export const PATCH = authed(async ({ req, user }) => {

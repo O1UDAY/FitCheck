@@ -1,5 +1,19 @@
 # Test report
 
+## Shop pictures, 27 December 2026
+
+**What.** Filters can only soften creases. A free image AI at Cloudflare can now redraw a cut out garment as a shop picture, for uploads, pieces already in the wardrobe and wishes. The person is asked first, sees both pictures and chooses. The real photo is always kept. The main colour of the real garment is put back afterwards.
+
+**Checked.** Nothing is sent before permission, the server refuses without it, a picture that still has its background is not sent, limits hold, and strangers cannot use it. These tests use a stand-in for Cloudflare. The model itself was tried on three free photos in its makers' public demo: cloth, seams and zips looked real, but it added side pockets to cargo trousers and turned them from olive to grey.
+
+**Not checked yet.** The real Cloudflare service, which needs the owner's key. Small logos and text.
+
+**Ideas.** Cargo trousers, leather jacket and overshirt are now redrawn pictures. The puffer still uses its older photo.
+
+**Pale checks.** A shirt with cream squares on a light grey wall came out full of holes, because the cutting model took the squares for wall. On a plain wall, pieces missing inside a garment are now put back when several are missing. Gaps beside sleeves and hangers stay out. Three unit tests cover this.
+
+TypeScript and ESLint found no errors. All 163 unit tests passed, and the full browser run had 86 passed with no failures. In an earlier run four tests that plan trips ran out of time while the computer was busy with other work, and passed when repeated.
+
 ## Ironing and new pictures in Ideas, 27 December 2026
 
 **Why clothes did not look ironed.** Four causes. The crease remover handled narrow creases only and left wide folds and shadows. It skipped jeans and cargo pants. Pictures from shop links were cut out but never ironed. The pictures in Ideas never went through it either, and most of them were creased photos taken at home.
