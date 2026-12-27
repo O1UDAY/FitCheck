@@ -13,7 +13,7 @@ services:
     rootDir: web
     buildCommand: npm ci --include=dev && node scripts/setup-assets.mjs && npm run build
     startCommand: npm start
-    healthCheckPath: /login
+    healthCheckPath: /manifest.webmanifest
     envVars:
       - key: NODE_VERSION
         value: 24.19.0

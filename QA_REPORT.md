@@ -1,5 +1,22 @@
 # Test report
 
+## Trip planning no longer blocks the server, and an outfit dataset that was not kept, 27 December 2026
+
+**Defect (high):** the live site was restarted twice while a trip was changed several times in a row. The host's log said "HTTP health check failed (timed out after 5 seconds)". Planning built the outfits for every activity in one go, and the server could not answer anybody else meanwhile.
+
+**Fix:** planning now pauses between activities, so waiting requests are answered. The health check asks for a small fixed file instead of the login page. On a laptop, with 8 days and 16 activities, the longest block fell from 262 to 266 ms to 27 to 31 ms. The plans are the same as before. A new unit test checks that other work gets a turn for each activity.
+
+**Outfit dataset tried:** fashion-style-instruct (MIT licence, outfits written by a language model). 3,123 men's outfits could be read as types and colours. Score: how often the written outfit is ranked above a random mix, on outfits held back from learning.
+
+| | Current scoring | With the dataset |
+| --- | --- | --- |
+| All men's outfits, 3,123 pairs | 55.6% | 69.7% |
+| Sneakers with jeans, trousers or cargo pants, 373 pairs | 48.6% | 50.9% |
+
+It mostly learned which formal shoes, sandals and shorts go together. For everyday sneaker outfits the gain is within chance, and the outfits are not real people's choices. It was not kept.
+
+**Tests:** 87 of 87 browser tests passed. In the full unit run 169 of 176 passed and 7 failed, six on a time limit and one on a speed limit, while the laptop was busy and on battery. Their files were run again one at a time and all 44 tests in them passed.
+
 ## Taste model and season trends, 27 December 2026
 
 - **Model:** a logistic regression per account over colours, kinds, fits, patterns and pairs. It learns from worn, planned and saved outfits, the wishlist, and what was turned down.

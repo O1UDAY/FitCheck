@@ -90,6 +90,8 @@ export async function makePlan(a: Ask, solve: Solve): Promise<Plan> {
   const { plan } = await planOnce(a, [], solve, same);
   return { ...plan, sig, notes: ["The other outfits could not all stay the same, so some of them were planned again.", ...plan.notes] };
 }
+/** Lets the server answer other visitors, and the host's health check, between two activities. */
+const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []): Promise<{ plan: Plan; tight: boolean }> {
   const { trip, items } = a, days = tripDates(trip), notes: string[] = [], occ = inOrder(trip.occasions.filter(o => days.includes(o.date)));
   let tight = false;
@@ -106,7 +108,7 @@ async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []):
   // Longer trips get shorter lists, so the packing step stays quick.
   const room = (wide: boolean) => (wide ? Math.min(110, Math.max(16, Math.floor(2400 / occ.length))) : Math.min(34, Math.max(10, Math.floor(900 / occ.length))));
   const suggest = (need: Need, wide: boolean) => { const k = JSON.stringify([need, wide]); if (!memo.has(k)) memo.set(k, generate(items, need, { limit: room(wide), wide })); return memo.get(k)!; };
-  const options = (wide: boolean) => occ.filter(o => !blocked.has(o.id)).map(o => {
+  const optionsOf = (o: Occasion, wide: boolean) => {
     const ids = lock.get(o.id) ?? hold.get(o.id), effort = profileOf(o).effort, one = { id: o.id, date: o.date, effort };
     if (ids?.every(id => own.has(id))) return { ...one, options: [judge(items, ids, needs.get(o.id)!, lock.has(o.id))] };
     let r = suggest(needs.get(o.id)!, wide); if (r.gaps.length && !wide) r = suggest(needs.get(o.id)!, true);
@@ -123,8 +125,9 @@ async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []):
     if (!was) return { ...one, options: list };
     const mine = judge(items, was.ids, needs.get(o.id)!, false);
     return { ...one, keep: mine.key, options: [mine, ...list.filter(c => c.key !== mine.key)] };
-  }).filter(o => o.options.length);
-  let opt = options(false);
+  };
+  const options = async (wide: boolean) => { const all: ReturnType<typeof optionsOf>[] = []; for (const o of occ.filter(o => !blocked.has(o.id))) { await breathe(); all.push(optionsOf(o, wide)); } return all.filter(o => o.options.length); };
+  let opt = await options(false);
   const conflicts: Conflict[] = [...gaps.values()].map(g => ({
     title: `${g.label}: nothing suitable is clean and available`, detail: `${g.why} You need ${g.missing}. This affects ${g.occasions.length} ${g.occasions.length === 1 ? "activity" : "activities"}.`,
     fix: g.rule.startsWith("have-") || g.rule === "combination" ? [{ label: "Add or wash a piece in the wardrobe", patch: "none" as const }] : [{ label: "Borrow or buy it, and plan without it for now", patch: "accept" as const, value: g.rule }],
@@ -144,7 +147,7 @@ async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []):
   const bigger = (g: number, l: number): Conflict["fix"][number] => { const L = Math.ceil(trip.bag.litres + Math.max(0, l)), K = Math.ceil(trip.bag.maxKg * 10 + Math.max(0, g) / 100) / 10; return { label: `Use a ${L} litre bag that may hold ${K} kg`, patch: "bag", value: `${L}|${K}` }; };
   let sol = await solveModel(model(opt), solve);
   // A short list of outfits can look impossible when the wardrobe is not, so widen the list before saying no.
-  if (!sol) { opt = options(true); sol = await solveModel(model(opt), solve); }
+  if (!sol) { opt = await options(true); sol = await solveModel(model(opt), solve); }
   if (!sol) {
     tight = true;
     const light = (m: ModelInput): ModelInput => ({ ...m, mode: "lightest" });
@@ -167,10 +170,12 @@ async function planOnce(a: Ask, holds: Lock[], solve: Solve, keep: Lock[] = []):
   }
   const pack: PackItem[] = [...sol.qty].map(([id, qty]) => { const it = items.find(i => i.id === id)!, t = traits(it), worn = sol!.worn.has(id); return { id, qty, worn, packedQty: qty - (worn ? 1 : 0), days: [...new Set(kept.filter((_, i) => sol!.chosen[i].ids.includes(id)).map(o => o.date))], g: t.weight, l: t.volume, estimated: t.estimated.includes("weight") || t.estimated.includes("volume"), optional: !kept.some((o, i) => sol!.chosen[i].ids.includes(id) && isEssential(it, needs.get(o.id)!)) }; }).sort((x, y) => y.g - x.g);
   const packed = items.filter(i => sol!.qty.has(i.id)), inBag = new Set(packed.map(i => i.id)), liked = new Map(trip.mustCarry.map(id => [id, 2]));
-  const chosen: Chosen[] = kept.map((o, i) => {
+  const chosen: Chosen[] = [];
+  for (const [i, o] of kept.entries()) {
+    await breathe();
     const c = sol!.chosen[i], need = needs.get(o.id)!, key = JSON.stringify([need, "bag"]); if (!memo.has(key)) memo.set(key, generate(packed, { ...need, exclude: [] }, { limit: 16 }));
-    return { occasion: o.id, outfit: c, locked: lock.has(o.id), sig: signOf(a, o), alternative: alternative(a, o, c, packed), layering: layering(items, c.ids), options: alternatives(c, memo.get(key)!.outfits, suggest(need, false).outfits, items, inBag), missing: [...wants(items, needFor(a, o)), ...[...gaps.values()].filter(g => g.occasions.includes(o.id)).map(g => ({ rule: g.rule, label: g.label, missing: g.missing, essential: true, note: "" }))].filter((m, n, l) => l.findIndex(x => x.rule === m.rule) === n), styling: styling(a, o, c, items, liked) };
-  });
+    chosen.push({ occasion: o.id, outfit: c, locked: lock.has(o.id), sig: signOf(a, o), alternative: alternative(a, o, c, packed), layering: layering(items, c.ids), options: alternatives(c, memo.get(key)!.outfits, suggest(need, false).outfits, items, inBag), missing: [...wants(items, needFor(a, o)), ...[...gaps.values()].filter(g => g.occasions.includes(o.id)).map(g => ({ rule: g.rule, label: g.label, missing: g.missing, essential: true, note: "" }))].filter((m, n, l) => l.findIndex(x => x.rule === m.rule) === n), styling: styling(a, o, c, items, liked) });
+  }
   if (!sol.optimal) notes.push("The solver reached its time limit. This is the best plan it found, not a proven optimum.");
   return base({
     gaps: [...gaps.values()], status: conflicts.length ? "conflict" : sol.optimal ? "ready" : "best-found", chosen, items: pack, basics, conflicts,
