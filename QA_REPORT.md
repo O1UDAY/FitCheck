@@ -1,5 +1,9 @@
 # Test report
 
+## New logo, 27 December 2026
+
+A clothes hanger with a check cut out of it. `web/src/lib/mark.ts` holds the drawing, the header and login page show it, and `web/scripts/make-icons.mjs` makes the browser and phone icons from it. Looked at in two themes, on the login page and at 360 px wide. TypeScript and ESLint found no errors, 151 of 151 unit tests and 77 of 77 browser tests passed.
+
 ## Reset links by email, and many visitors at once, 27 December 2026
 
 **Email:** reset and confirmation links can go out from the owner's Gmail through `tools/mail/Code.gs`. It needs `MAIL_SCRIPT_URL` in Render. Until that is set, the site still says that it cannot send email. Tested with a stand-in for Gmail, not yet with a real letter.
