@@ -8,7 +8,7 @@
 
 **Not checked yet.** The real Cloudflare service, which needs the owner's key. Small logos and text.
 
-**Ideas.** Cargo trousers, leather jacket and overshirt are now redrawn pictures. The puffer still uses its older photo.
+**Ideas.** Cargo trousers, leather jacket and overshirt are redrawn pictures. The other 17 clothes are new pictures made with Google Gemini on a green background, cut out and checked by eye in nine colours each. Ideas and the credits say that the clothes are example pictures made by AI.
 
 **Pale checks.** A shirt with cream squares on a light grey wall came out full of holes, because the cutting model took the squares for wall. On a plain wall, pieces missing inside a garment are now put back when several are missing. Gaps beside sleeves and hangers stay out. Three unit tests cover this.
 
