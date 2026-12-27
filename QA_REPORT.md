@@ -1,5 +1,14 @@
 # Test report
 
+## AI redraw with the real service, 27 December 2026
+
+Checked on the live site with the real Cloudflare model, on one clean picture and two floor photos of shirts. The model answered in about 4 seconds. The first redraw in a browser took 45 seconds because the cutter is downloaded once.
+
+- First wording: colour was right, but creases stayed, sleeves stayed spread and one shirt got an extra pocket. The wording now asks for hanging sleeves and smooth cloth. A second version drew a mannequin neck once, so that phrase was removed.
+- Final wording: straight sleeves, no creases and no mannequin on both shirts.
+- Known limit: small lettering is lost or scrambled, pockets can be added, and thin stripes or the collar can change a little. The page warns about this, and nothing is saved until the person chooses it.
+- Tests after the change: 166 unit tests and the 3 redraw browser tests passed. The full browser run was not repeated, as only wording changed.
+
 ## Side-view shoes and designs, 27 December 2026
 
 **Shoes.** The seven suggested kinds are now shown from the side. The sole, laces and lining keep their own colour through a second picture, because telling them apart by brightness left streaks. Shoes take about a third less width in every outfit.
