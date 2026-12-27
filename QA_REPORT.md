@@ -1,5 +1,28 @@
 # Test report
 
+## Outfits without a person, 27 December 2026
+
+**What changed:** outfits are shown as clothes only, arranged in layers the way they are worn. Nobody is in them. This is the same in the Planner, Dress me, Ideas, Lookbooks, Packing and the Outfit builder. The photo of the man was removed from the site, including the login page. In the Outfit builder you can still use your own photo if you want to.
+
+**Checks run**
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 147 of 147 passed |
+| Browser tests in Edge, production build | 76 of 77 passed in the full run on battery power. The other waits for a trip plan that is slow on purpose, and it took longer than the 12 seconds allowed. That request now gets 45 seconds, and all 10 tests in its file passed when run again |
+| Planner, Dress me, Ideas and Outfit builder at 1440 and 390 px | Looked at by eye with the owner's five pieces, no console errors, nothing wider than the screen |
+
+**Found and fixed while testing**
+
+| Fault | Fix |
+| --- | --- |
+| Open jackets had a loop of collar where the neck used to be | The collar parts, and the collar of the top below shows between its halves |
+| A white gap at the neck of open jackets | The top below is drawn further down behind the opening |
+| T-shirts had no neckline | The neckline is drawn, with a darker inside of the back |
+
+**Limits:** outfits a friend made for you, or clothes without a bottom or a picture, are laid out side by side. Outfit covers saved before this change keep their old picture until they are saved again.
+
 ## Layers that can be told apart, 27 December 2026
 
 **What changed:** in Ideas, each layer of an outfit is now clearly separate. A T-shirt under a jumper shows its neck and hem. A shirt under a jumper shows its collar, cuffs and hem. A jacket or coat hangs further open and casts a shadow on the top below, so two dark layers stay two layers. The larger view lists the layers in order from the inside out, each with its own picture and marked as yours or suggested.

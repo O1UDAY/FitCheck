@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "@/lib/client";
 import type { Item } from "@/lib/items";
 import type { Person, Place } from "@/lib/studio/draw";
-import { dress, inOrder, isReady, loadMan, loadPhoto, MAN_ID, type Saves, type StudioPhoto } from "@/lib/studio/wear";
+import { dress, loadMan, loadPhoto, MAN_ID, type Saves, type StudioPhoto } from "@/lib/studio/wear";
 const KEY = "studio-person", EVENT = "studio-person-change";
 export const chosenPerson = () => { try { return localStorage.getItem(KEY) || MAN_ID; } catch { return MAN_ID; } };
 export const choosePerson = (id: string) => { try { localStorage.setItem(KEY, id); } catch { /* the choice lasts until the page closes */ } dispatchEvent(new Event(EVENT)); };
@@ -23,7 +23,3 @@ export function Look({ who, person, list, className = "", onDrawn, name, alone }
   }, [key]);
   return <div className={alone ? className : `ps-look ${className}`} data-testid="look" data-state={state} role="img" aria-label={name}><canvas ref={ref} width={Math.round(person.w * (alone?.[2] ?? 1))} height={Math.round(person.h * (alone?.[3] ?? 1))} />{state === "bad" && <p role="alert" className="note">A garment picture could not be loaded. Check the connection and try again.</p>}</div>;
 }
-/** A small look for lists and other pages. Null when a piece has no points yet, so the page can show the clothes laid flat. */
-export const allReady = (items: Item[]) => { const on = items.filter(i => ["tops", "bottoms", "footwear"].includes(i.category)); return on.length > 0 && on.every(isReady); };
-const FRAME: [number, number, number, number] = [0.222, 0.02, 0.59, 0.962];
-export function SmallLook({ items, className }: { items: Item[]; className?: string }) { const s = useStudio(MAN_ID, true); return s.person && s.ready ? <Look who={s.who} person={s.person} alone={FRAME} list={inOrder(items.filter(isReady)).map(item => ({ item, place: s.placeOf(item.id) }))} className={`relative dressed photo ps-small ${className ?? ""}`} name={`Person wearing ${items.map(i => i.name).join(", ")}`} /> : <div className={`relative dressed ps-small ${className ?? ""}`} role="status" aria-label="Loading the outfit" />; }

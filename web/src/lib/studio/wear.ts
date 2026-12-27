@@ -2,8 +2,8 @@
 import { canvas, loadImage } from "../client";
 import { imageOf, slotOf, type Cloth as Saved, type Item, type Slot } from "../items";
 import { bounds } from "./cut";
-import { compose, DEFAULTS, empty, layer, shape, type Cloth, type Layers, type Person, type Place } from "./draw";
-import { MAN, MAN_POINTS, MAN_SHAPES as M } from "./man";
+import { compose, DEFAULTS, layer, shape, type Cloth, type Layers, type Person, type Place } from "./draw";
+import { MAN, MAN_POINTS } from "./man";
 import { fromOutline, type Shape } from "./outline";
 import { guessPoints, kindOf, place, type P, type Points } from "./points";
 /** Loads people, clothes and saved placements, and draws outfits. No step here recognises anything: all points were set by a person. */
@@ -19,14 +19,14 @@ export const isReady = (i: Item) => canWear(i) && !!i.studio;
 export const scaled = (p: Points, w: number, h: number): Points => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, [v[0] * w, v[1] * h] as P]));
 const polys = (l: P[][], w: number, h: number) => l.map(p => p.map(([x, y]) => [x * w, y * h] as P));
 const copy = (c: CanvasImageSource, w: number, h: number) => { const o = canvas(w, h), g = o.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, o.width, o.height); return o; };
-function smaller(p: Person, k: number): Person { const w = Math.round(p.w * k), h = Math.round(p.h * k), f = (c: HTMLCanvasElement | null | undefined) => (c ? copy(c, w, h) : null); return { w, h, photo: f(p.photo)!, points: scaled(p.points, w / p.w, h / p.h), arms: f(p.arms), head: f(p.head), body: f(p.body), clear: p.clear && { shoes: f(p.clear.shoes) ?? undefined, top: f(p.clear.top) ?? undefined } }; }
 const kept = <T,>(max: number) => { const m = new Map<string, Promise<T>>(); return (key: string, make: () => Promise<T>) => { let v = m.get(key); if (v) m.delete(key); else { v = make(); v.catch(() => m.delete(key)); } m.set(key, v); if (m.size > max) m.delete(m.keys().next().value!); return v; }; };
 const people = kept<Person>(4), pics = kept<HTMLCanvasElement>(16), layers = kept<Layers>(10);
-/** The studio photograph. `small` is for previews. */
-export const loadMan = (small = false): Promise<Person> => people(small ? "man-small" : "man", async () => {
-  if (small) return smaller(await loadMan(), 0.6); const im = await loadImage(MAN.src), { w, h } = MAN, photo = copy(im, w, h);
-  return { w, h, photo, points: MAN_POINTS, arms: shape(w, h, M.arms, M.gaps, 1, 1.5), head: shape(w, h, [M.head]), body: shape(w, h, [M.head, M.shirt, ...M.arms, ...M.legs, ...M.shoes], M.gaps), clear: { shoes: empty(photo, M.shoes), top: empty(photo, M.flare, 1) } };
-});
+/** Clothes only: they lie the way they would be worn, on a plain ground, and nobody is in them. `small` is for previews. */
+export const loadMan = (small = false): Promise<Person> => people(small ? "man-small" : "man", async () => { const k = small ? 0.6 : 1, w = Math.round(MAN.w * k), h = Math.round(MAN.h * k), photo = canvas(w, h), g = photo.getContext("2d")!; g.fillStyle = PLAIN; g.fillRect(0, 0, w, h); return { w, h, photo, points: scaled(MAN_POINTS, w / MAN.w, h / MAN.h), arms: null, head: null, body: null }; });
+/** The ground behind the clothes. */
+export const PLAIN = "#f3f1ec";
+/** The part of the picture that clothes fill. */
+export const FRAME: [number, number, number, number] = [0.222, 0.115, 0.59, 0.867];
 /** Where the points of a photo start before you drag them: the stance of someone standing straight in the middle. */
 export function startPoints(w: number, h: number): Points { const k = (h * 0.92) / (MAN_POINTS.toeR[1] - MAN_POINTS.crown[1]), x0 = w / 2 - MAN_POINTS.crotch[0] * k, y0 = h * 0.04 - MAN_POINTS.crown[1] * k; return Object.fromEntries(Object.entries(MAN_POINTS).map(([n, p]) => [n, [Math.min(0.99, Math.max(0.01, (p[0] * k + x0) / w)), Math.min(0.99, Math.max(0.01, (p[1] * k + y0) / h))] as P])); }
 /** Rough body from the points, only used to know where shadows may fall. */
@@ -41,8 +41,6 @@ export function guess(item: Pick<Item, "category" | "subcategory">, pic: HTMLCan
 /** Where a garment goes on a person when nobody has adjusted it: worked out from its points and the points of the photo. */
 export function startPlace(item: Item, from: Points, pic: { width: number; height: number }, p: Person): Place { const to = place(item, scaled(from, pic.width, pic.height), p.points), flat = kindOf(item) === "flat"; return { ...DEFAULTS, arms: !flat, neck: !flat, to: scaled(to, 1 / p.w, 1 / p.h) }; }
 export const clothOf = (item: Item, pic: HTMLCanvasElement, s: Pick<Saved, "from" | "single">, at: Place): Cloth => ({ item, pic, from: s.from, single: s.single, place: at });
-/** Nobody at all: the clothes keep their places and only they are seen. */
-export const nobody = (p: Person): Person => ({ w: p.w, h: p.h, points: p.points, photo: canvas(p.w, p.h), arms: null, head: null, body: null });
 /** A garment that can be drawn: its picture, its points and where it goes. */
 export type Piece = { item: Item; key: string; pic: () => Promise<HTMLCanvasElement>; from: Points | ((pic: HTMLCanvasElement) => Points); single: boolean; open?: boolean; under?: number; /** Its hem is let down until it shows. */ long?: boolean; /** Drawn over everything, such as a collar folded out. */ over?: boolean; place?: Place };
 export async function draw(key: string, p: Person, list: Piece[], alone = false) {

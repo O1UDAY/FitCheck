@@ -5,7 +5,7 @@ import type { Person } from "./draw";
 import { path } from "./cut";
 import type { Points } from "./points";
 import { STOCK } from "./stock";
-import { draw, guess, inOrder, isReady, nobody, pictureOf, type Piece } from "./wear";
+import { draw, guess, inOrder, isReady, pictureOf, type Piece } from "./wear";
 /** Outfits made of your own pieces plus one you do not own. The piece you do not own is a real photo of that kind of garment, dyed to the suggested colour. */
 export type Extra = { group: "layer" | "top" | "bottom" | "shoes"; type: string; category: Category; hex: string; own: Item | null };
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -22,7 +22,7 @@ export function dye(pic: HTMLCanvasElement, hex: string, sole = 1, /** How stron
 const blank = (type: string, category: Category, hex: string) => ({ id: `shop-${type}-${hex}`, name: type, category, subcategory: type, colour: hex, fit: "regular" }) as Item;
 const shop = (item: Item, even?: number): Piece | null => { const s = STOCK[item.subcategory]; return s ? { item, key: `shop-${s.file}-${item.colour}-${even ?? ""}`, pic: async () => dye(await pictureOf(`/shop/${s.file}.webp`), item.colour, s.sole, even), from: s.from, single: item.category === "footwear", open: s.open } : null; };
 /** One of your pieces. When its points were never set, they are read from the outline of its picture. */
-const mine = (item: Item): Piece | null => (!imageOf(item) ? shop(item) : { item, key: imageOf(item), pic: () => pictureOf(imageOf(item)), from: isReady(item) ? item.studio!.from : (pic: HTMLCanvasElement): Points => guess(item, pic), single: isReady(item) && item.studio!.single });
+const mine = (item: Item): Piece | null => (!imageOf(item) ? shop(item) : { item, key: imageOf(item), pic: () => pictureOf(imageOf(item)), from: isReady(item) ? item.studio!.from : (pic: HTMLCanvasElement): Points => guess(item, pic), single: isReady(item) && item.studio!.single, open: STOCK[item.subcategory]?.open });
 /** What is worn once the extra piece is on. */
 export function wornWith(own: Item[], x: Extra | null): Item[] {
   if (!x) return own; const add = x.own ?? blank(x.type, x.category, x.hex), slot = slotOf(add), out = x.group === "top" ? ["base", "shirt", "mid"] : [slot];
@@ -34,11 +34,11 @@ function collar(item: Item): Piece { const s = STOCK.Overshirt; return { item, k
 /** The picture of a single piece of the outfit, for the list of layers. */
 export const pieceOf = (own: Item[], x: Extra | null, i: Item) => (own.includes(i) || i === x?.own ? mine(i) : shop(i));
 export function combo(person: Person, own: Item[], x: Extra | null) {
-  const list = inOrder(wornWith(own, x).filter(i => ["tops", "bottoms", "footwear"].includes(i.category))), tops = list.filter(i => i.category === "tops"), last = tops.at(-1), bare = list.some(i => i.subcategory === "Shorts"), extra = tops.find(i => !own.includes(i) && i !== x?.own), under = extra && extra !== last && x?.group === "layer" ? extra : null;
+  const list = inOrder(wornWith(own, x).filter(i => ["tops", "bottoms", "footwear"].includes(i.category))), tops = list.filter(i => i.category === "tops"), last = tops.at(-1), extra = tops.find(i => !own.includes(i) && i !== x?.own), under = extra && extra !== last && x?.group === "layer" ? extra : null;
   const pieces = list.flatMap(i => {
     const shirt = i === under && i.subcategory === "Shirt", p = shirt ? shop(i, 0.9) : pieceOf(own, x, i); if (!p) return [];
     return [{ ...p, open: !!p.open && tops.length > 1 && i === last, under: tops.length > 1 && tops.includes(i) && i !== last ? (i === under ? (shirt ? 0.034 : 0.022) : 0.06) : undefined, long: i === under }];
   });
   if (under?.subcategory === "Shirt") pieces.push({ ...collar(under), open: false, under: undefined, long: false });
-  return draw(bare ? "nobody" : "man", bare ? nobody(person) : person, pieces, true);
+  return draw("man", person, pieces, true);
 }

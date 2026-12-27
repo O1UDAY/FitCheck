@@ -95,7 +95,7 @@ There is no AI in the suggestions. `rules/clothing.json` holds the rules, and yo
 
 `src/lib/style/ideas.ts` tries the colours that each kind of garment is commonly worn in against your clothes. On the Ideas page you pick clothes you own. It goes through every kind of layer, top, bottom and shoe, gives the best colours for each, and names the kinds that would look out of place. Below that are the pieces that would make the most new outfits. A piece you already own in that colour is named instead. These are kinds and colours, never products or adverts.
 
-`src/lib/studio/combo.ts` draws each suggestion as a full outfit: your photos, plus a real photo of that kind of garment from `public/shop`, dyed to the colour. The points of those photos are in `src/lib/studio/stock.ts`. Points you never set on your own clothes are read from the outline. Shorts are shown without the man, because he wears long trousers in his photo.
+`src/lib/studio/combo.ts` draws each suggestion as a full outfit: your photos, plus a real photo of that kind of garment from `public/shop`, dyed to the colour. The points of those photos are in `src/lib/studio/stock.ts`. Points you never set on your own clothes are read from the outline.
 
 ## Shop links
 
