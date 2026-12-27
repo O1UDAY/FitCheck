@@ -4,11 +4,11 @@
 
 **Shoes.** The seven suggested kinds are now shown from the side. The sole, laces and lining keep their own colour through a second picture, because telling them apart by brightness left streaks. Shoes take about a third less width in every outfit.
 
-**Designs.** Some suggested sweatshirts, bombers, coats and formal trousers now have a raglan cut, varsity ribs, checks or pinstripes. Every tone stays visible in dark and light colours. Checks and pinstripes are not suggested next to a pattern that is already worn.
+**Designs.** Suggested T-shirts, shirts, polos, sweaters, cardigans, hoodies, overshirts, blazers, sweatshirts, bombers, coats, trousers and formal trousers now come striped, cable-knit, waffle-knit, corduroy, checked, herringbone, colour-blocked, pinstriped, with a knitted pattern, raglan sleeves or varsity ribs. White, beige, charcoal and dark green stay plain. The leather jacket, overshirt and cargo trousers have new pictures in the same style as the rest. Every tone stays visible in dark and light colours. Checks and stripes are not suggested next to a pattern that is already worn.
 
 **Checked by eye.** Every new picture in nine colours.
 
-**Tests.** TypeScript and ESLint found no errors. All 166 unit tests passed. In the full browser run 82 of 86 passed. The other four stopped because planning a trip took longer than 12 seconds while the computer was busy with other work. Their four files were then run again by themselves, and all 31 tests in them passed.
+**Tests.** TypeScript and ESLint found no errors. All 166 unit tests passed, and the final full browser run had 86 passed with no failures. In two earlier runs four and then two tests stopped because planning a trip took longer than 12 seconds. Several tests plan trips at once on one server and wait for each other, and each passed when its file ran without the rest. That shared test step now waits up to 40 seconds. Planning speed has its own tests.
 
 ## Shop pictures, 27 December 2026
 
