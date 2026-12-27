@@ -1,5 +1,24 @@
 # Test report
 
+## Outfits on a canvas, 27 December 2026
+
+**What changed:** outfits are no longer drawn in layers as if worn. Every outfit is a flat canvas with its pieces side by side, each one whole: tops above, the bottom on the right, shoes at the lower left, small things in between. It is the same in the Planner, Dress me, Ideas, Lookbooks, Packing, Friends, the Outfit builder and on the login page. The try-on view, the points on garments, the layer list and the use of an own photo in the builder were removed. The builder has buttons under the canvas for the previous outfit, clearing, saving and the next outfit. The page for cutting a garment out by hand stays, for cutouts that are not clean.
+
+**Checks run**
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | No errors |
+| Unit tests | 138 of 138 passed |
+| Browser tests in Edge, production build | 77 of 77 passed in one run |
+| Planner, Dress me, Ideas and Outfit builder at 1440 and 390 px | Looked at by eye with the owner's five pieces, no console errors, nothing wider than the screen |
+
+**Found while testing:** three tests failed in the first full run, because they looked for the links and drawings that were removed. They now check the canvas.
+
+**Data:** no saved data was deleted. Outfits saved by the try-on view open on the canvas with a fresh layout, and there is a test for that. Backups made before this change can still be restored. The way a piece sat on the model is not in backups any more.
+
+**Limits:** the canvas shows how pieces go together, not how they fit. With more than three tops or more than four small things in one outfit, some lie partly over each other or are left out of the small picture. Real phones, Safari and Firefox were not tested.
+
 ## Outfits without a person, 27 December 2026
 
 **What changed:** outfits are shown as clothes only, arranged in layers the way they are worn. Nobody is in them. This is the same in the Planner, Dress me, Ideas, Lookbooks, Packing and the Outfit builder. The photo of the man was removed from the site, including the login page. In the Outfit builder you can still use your own photo if you want to.

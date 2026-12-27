@@ -1,5 +1,5 @@
 import { canvas } from "../client";
-import type { P } from "./points";
+export type P = [number, number];
 /** Tools for cutting a garment out by hand. They look at colours and at lines you draw, and at nothing else. */
 export type Mask = HTMLCanvasElement;
 export const fullMask = (w: number, h: number): Mask => { const m = canvas(w, h), g = m.getContext("2d", { willReadFrequently: true })!; g.fillStyle = "#000"; g.fillRect(0, 0, m.width, m.height); return m; };

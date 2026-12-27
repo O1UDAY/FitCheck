@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clearColour, cutOut, polygon, stroke, type Mask } from "@/lib/studio/cut";
-import type { P } from "@/lib/studio/points";
+import { clearColour, cutOut, polygon, stroke, type Mask, type P } from "@/lib/studio/cut";
 import { Pick, toast, useUndoKeys } from "../ui";
 import { Slide, View } from "./view";
 const TOOLS = ["Clear background", "Outline", "Erase", "Bring back"] as const, HELP: Record<(typeof TOOLS)[number], string> = {
