@@ -21,7 +21,7 @@ export function dye(pic: HTMLCanvasElement, hex: string, sole = 1, /** How stron
   const at = (part: number) => { let s = 0, l = 0; for (; l < 100 && s < n * part; l++) s += count[l]; return l; }, mid = at(0.5), spread = Math.max(1.5, (at(0.88) - at(0.12)) / 2);
   const to = [1, 3, 5].map(i => lin[parseInt(hex.slice(i, i + 2), 16)]), goal = bright(0.2126 * to[0] + 0.7152 * to[1] + 0.0722 * to[2]);
   // Very light cloth is drawn a little darker, and very dark cloth a little lighter, or there would be no room left for its folds.
-  const base = Math.min(91, Math.max(15, goal)), want = (4 + 3.5 * Math.sin((Math.PI * base) / 100)) * folds, gain = Math.min(1.5, want / spread), up = Math.max(4, Math.min(16, 98.5 - base)), down = Math.min(38, base * 0.72), y0 = Math.max(1e-4, light(goal));
+  const base = Math.min(91, Math.max(15, goal)), want = (4 + 3.5 * Math.sin((Math.PI * base) / 100)) * folds, gain = Math.min(1.15, want / spread), up = Math.max(4, Math.min(16, 98.5 - base)), down = Math.min(38, base * 0.72), y0 = Math.max(1e-4, light(goal));
   for (let i = 0, k = 0; i < end; i += 4, k++) {
     if (!d[i + 3]) continue; const v = (L[k] - mid) * gain, y = light(base + (v > 0 ? bend(v, up) : bend(v, down))), r = y / y0, top = Math.max(to[0], to[1], to[2]) * r, pale = top > 1 ? (top - 1) / Math.max(1e-6, top - y) : 0;
     for (let c = 0; c < 3; c++) { const x = to[c] * r; d[i + c] = code(Math.max(0, x + (y - x) * pale)); }

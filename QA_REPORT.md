@@ -1,5 +1,17 @@
 # Test report
 
+## Ironing and new pictures in Ideas, 27 December 2026
+
+**Why clothes did not look ironed.** Four causes. The crease remover handled narrow creases only and left wide folds and shadows. It skipped jeans and cargo pants. Pictures from shop links were cut out but never ironed. The pictures in Ideas never went through it either, and most of them were creased photos taken at home.
+
+**Now.** Every upload, replaced picture and shop link goes the same way: cut out, recognise the type, iron, show. The iron first measures how creased a piece is, so a smooth piece keeps its natural folds. Prints, stripes, seams, knit and necklines stay. Jeans, leather and puffers get a lighter hand, and shoes are not ironed. New pictures for Ideas use the same code through `scripts/iron-shop.mjs`.
+
+**Pictures in Ideas.** T-shirt, shirt, polo, sweatshirt, cardigan, overshirt, blazer, bomber and coat are new photos from Pexels and Unsplash. The overshirt and jeans are not ironed, because it made their strong shadows worse.
+
+**Limits.** Ironing changes light and shade, not shape. Sharp fold lines, a crooked outline and hard sunlight stay partly visible.
+
+TypeScript and ESLint found no errors. All 157 unit tests passed, and the full browser run had 83 passed with no failures.
+
 ## Phone app and suggested clothes, 27 December 2026
 
 **App.** The site installs on iPhone and Android, opens full screen and shows the last clothes and trips without a connection. Five browser tests cover offline use, that logging out empties the saved copy, that a second person on the same phone never sees the first one's clothes, the iPhone steps and Share menu, and the Android install button. They ran in Edge posing as each phone. A real iPhone, a real Android phone and Safari were not tested.
